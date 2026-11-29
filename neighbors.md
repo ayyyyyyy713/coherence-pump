@@ -1313,3 +1313,12 @@ Vert_F\) is controlled and, via Hoffman–Wielandt, bounds the eigenvalue error 
 
 **Status:** packing-observation neighbor (hippocampal linguistic contextualization; overlay-quarantine). Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
 
+## 128. Spectral Gradient Mechanics (Lean-checked frequency-gradient force law)
+
+**Source:** Luke Hutchison, “Spectral Gradient Mechanics.” GitHub repository https://github.com/lukehutch/SGM (MIT; repository created 26 November 2026). Claims that all forces result from the spatial gradient of the wave-function frequency \(\mathbf{F} = -\hbar \nabla \omega|_{\mathbf{p}}\). Includes a complete Lean 4 formalization (16 modules, 4,690 lines, 147 theorems, zero `sorry` or custom axioms; Lean v4.36.0 with Mathlib; axioms `propext`, `Classical.choice`, `Quot.sound` only) plus Python symbolic/numerical verification. Gravity recovered from time-dilation gradients; inertia from Rindler frames; equivalence principle as identical rest-frequency prefactors; no graviton from dimensional mismatch. Relayed at hippiquant share `34ff30ca`, conversation `1a97d7aa-2331-402e-b5c0-eb3b05eb0483` [889], 2026-11-26 10:36:45 PM ET.
+
+**Loop:** Wave-function frequency residual → spatial gradient force law → Lean-checked geometric consequences (time-dilation gravity, Rindler inertia, Maxwell unification in biquaternions) → kernel-checked formal residual (zero `sorry`, zero custom axioms). The Lean kernel checks the formalized derivations; the physical claim itself is the author’s and is not independently checked here. Not re-built here.
+
+**mbcad reading:** Pack-side example of a residual-controlled, kernel-checked formalization of a claimed physical residual. “Frequency-gradient force law” and “Lean-checked SGM residual” can be named as commentary. No import path into the energy-sheet stepper. Adjacent to the formal-methods cluster (neighbors 13, 19, 39–41) and to neighbor 47 (TVE-Formalization), the prior Lean-checked physical-residual landing. No receipt key is read or extended. No shared adjacency with the energy-sheet faces and no term that writes \(\dot{E}\).
+
+**Status:** formal-methods neighbor (Lean SGM formalization). Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
