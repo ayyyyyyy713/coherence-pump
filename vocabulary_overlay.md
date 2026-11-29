@@ -51,7 +51,7 @@ Named tokens are commentary. They do not claim a measurement the run did not mak
 | RH-replay residual | commentary only | rohanarun/alpoge-rh-replay; independent community replay of Alpöge’s claimed Lean RH proof; weak. Main share [2153] 2026-11-23 10:05:09 PM ET |
 | SAT-benchmark residual | commentary only | lukehutch/SAT-benchmarks; curated SAT-solver benchmark suites; weak. Main share [2155] 2026-11-23 10:10:15 PM ET |
 | cross-review residual | commentary only | lukehutch/skills cross-review.md; multi-vendor agent review process; weak. Main share [2159] 2026-11-23 10:16:30 PM ET |
-| quantum-compilation residual | commentary only | Sun et al. arXiv:2611.24886; CREST GNN circuit–region scorer with residual fusion head; weak. Hippiquant [825] 2026-11-23 10:02:40 AM ET |
+| quantum-compilation residual | commentary only | Sun et al. arXiv:2611.24886; CREST GNN circuit–region scorer with residual fusion head; weak |
 
 | continuum-gap residual | commentary only | https://github.com/jackyreaps/X-files/tree/main/riemann-hypothesis (last update 2026-11-23); the gap between a live-path predicate that evaluates to `True` and a geometry that carries structural content; weak. Main conv e7c11162 [2163] 2026-11-24 7:33:18 AM ET |
 | Navier-Stokes blow-up residual | commentary only | https://github.com/tristanbuckmaster/navier-stokes; the gap between a smooth initial datum and a finite-time singularity under zero external force; weak. Main conv e7c11162 [2165] 2026-11-24 9:09:58 AM ET |
@@ -158,7 +158,7 @@ Schema id remains `mbcad.receipt.v0` on the kernel receipt. Decorated pack-side 
 
 | CV entanglement residual | side-quest note only | digital reconstruction residual of CV entanglement over 23 km deployed fibre; Simon-Duan 1.915 < 2; never a face |
 
-| agentic-reasoning-cache residual | side-quest note only | CPU-executable residual of LLM reasoning traces; on-par performance with 16–291× lower invocation cost; never a face. Hippiquant [763] 2026-11-22 7:47:30 AM ET |
+| agentic-reasoning-cache residual | side-quest note only | CPU-executable residual of LLM reasoning traces; on-par performance with 16–291× lower invocation cost; never a face |
 
 ## Language-layer evolutions (pack-side only)
 
