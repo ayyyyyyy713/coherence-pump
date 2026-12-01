@@ -1205,7 +1205,7 @@ Vert_F\) is controlled and, via Hoffman–Wielandt, bounds the eigenvalue error 
 
 ## 117. Cairn residual of research state under implication routes
 
-**Source:** SauersML/Cairn. Python 3.9+ stdlib-only single-file CLI `cairn.py` that treats open research questions as build targets. Knowledge is a graph of Markdown files `research/<id>.md`. Two object types: Claim and Route, the latter a justified implication `AND(requires) ⟹ target`. Status of claims is always computed, never declared: Solved(Q) = OR over routes into Q of (AND over their requires). `cairn check` solves a fixpoint over the claim/route graph (claims `ESTABLISHED` / `OPEN` / `REFUTED`; routes `COMPLETE` / `OPEN` / `INVALIDATED`); failed routes are preserved; frontier, impact, and goal cones are derived. Apache-2.0. https://github.com/SauersML/Cairn
+**Source:** SauersML/Cairn. Python 3.9+ stdlib-only single-file CLI `cairn.py` that treats open research questions as build targets. Knowledge is a graph of Markdown files `research/<id>.md`. Two object types: Claim and Route, the latter a justified implication `AND(requires) ⟹ target`. Status of claims is always computed, never declared: Solved(Q) = OR over routes into Q of (AND over their requires). `cairn check` solves a fixpoint over the claim/route graph (claims `ESTABLISHED` / `OPEN` / `REFUTED`; routes `COMPLETE` / `OPEN` / `INVALIDATED`); failed routes are preserved; frontier, impact, and goal cones are derived. Apache-2.0. https://github.com/SauersML/Cairn Pinned: commit `6d1569de034a1ccc5cdc26880780b21442fe2bed` (2026-09-10; repository head when this entry was written; `cairn.py` present at that commit).
 
 **Loop:** Open research claim → cut by implication routes (requires → target) → residual: computed status (ESTABLISHED / OPEN / REFUTED) via fixpoint → frontier residual of reachable unresolved holes under goals.
 
@@ -1215,7 +1215,7 @@ Vert_F\) is controlled and, via Hoffman–Wielandt, bounds the eigenvalue error 
 
 ## 118. Lean-checked VP ≠ VNP over every field
 
-**Source:** anthropics/formal-math/vp-vnp. Lean 4 formalization and paper proving that VP is a proper subset of VNP over every field. Circuits for the Hamiltonian cycle polynomial and for the permanent (outside characteristic 2) require more than \( m^{c (\log m)^{1/3}} \) gates for all large \( m \); the same holds for approximating circuits. Discovered by an internal research Claude model; paper and formalization written by AI models. Apache-2.0. https://github.com/anthropics/formal-math/tree/main/vp-vnp
+**Source:** anthropics/formal-math/vp-vnp. Lean 4 formalization and paper proving that VP is a proper subset of VNP over every field. Circuits for the Hamiltonian cycle polynomial and for the permanent (outside characteristic 2) require more than \( m^{c (\log m)^{1/3}} \) gates for all large \( m \); the same holds for approximating circuits. Discovered by an internal research Claude model; paper and formalization written by AI models. Apache-2.0. https://github.com/anthropics/formal-math/tree/main/vp-vnp Pinned: commit `11b6c7e3c927df2658f513b6b68ea7f8929c62c5` (2026-11-23, merge of the vp-vnp pull request; the `vp-vnp` directory with the paper, `Statement.lean`, `Solution.lean` and `comparator.json` is present at that commit).
 
 **Loop:** Circuit lower-bound residual for Hamiltonian cycle and permanent → Lean formalization under Mathlib → independent kernel checks (comparator + nanoda) → certified separation residual (VP ⊊ VNP) under the three standard axioms only.
 
@@ -1229,9 +1229,9 @@ Vert_F\) is controlled and, via Hoffman–Wielandt, bounds the eigenvalue error 
 
 **Loop:** Layer-potential and coupling residual → cut by zero-momentum angular-weight occupation → residual: bulk-difference invariant of interface modes → closed by combinatorial characterization of admissible configurations and exact spectral matching.
 
-**mbcad reading:** Packing observation of an interface residual under layer constraints. The bulk-difference invariant is the residual of occupied angular weights; bond-dependent coupling fills gaps without expanding the attainable range. No shared adjacency with the energy-sheet faces and no term that writes \(\dot{E}\).
+**mbcad reading:** Grain note, below the formal-methods and residual-control bar of the neighbors around it. A condensed-matter spectral invariant: the bulk-difference invariant is the difference of occupied angular weights of the zero-momentum levels, and bond-dependent coupling fills gaps inside the attainable set without enlarging it. The author's exact transfer-matrix calculations reproduce each predicted signed crossing count; this is code-reproduced, not kernel-checked, and nothing was re-run here. The earlier label of this entry was an analogy, not a result. No shared adjacency with the energy-sheet faces and no term that writes \(\dot{E}\).
 
-**Status:** geometric / packing-observation neighbor (interface invariants). Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
+**Status:** condensed-matter / spectral-invariant grain note (code-reproduced exact transfer-matrix calculations; not kernel-checked; below the formal-methods bar). Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
 
 ## 120. Lean-checked exact circuit size of the edge function
 
@@ -1245,7 +1245,7 @@ Vert_F\) is controlled and, via Hoffman–Wielandt, bounds the eigenvalue error 
 
 ## 121. OpenAI Lean-checked VP ≠ VNP
 
-**Source:** OpenAI, “VP and VNP are different” (November 23, 2026 edition). Border arithmetic circuit size lower bound \(\exp(\Omega((\log n)^{5/4}))\) for an explicit VNP family over every field; transfers to the directed Hamiltonian cycle polynomial over every field and to the permanent outside characteristic 2. Exact VP–VNP separation formalized in Lean at lean/OAI/Computability/VPVNP/ClassSeparation.lean. https://github.com/openai/math/tree/main/preprints/VP-and-VNP-are-different-November-23-2026
+**Source:** OpenAI, “VP and VNP are different” (November 23, 2026 edition). Border arithmetic circuit size lower bound \(\exp(\Omega((\log n)^{5/4}))\) for an explicit VNP family over every field; transfers to the directed Hamiltonian cycle polynomial over every field and to the permanent outside characteristic 2. Exact VP–VNP separation formalized in Lean at lean/OAI/Computability/VPVNP/ClassSeparation.lean. https://github.com/openai/math/tree/main/preprints/VP-and-VNP-are-different-November-23-2026 Pinned: commit `f5702854040e97fa7675c21ba37a9608f5f92dd3` (2026-11-24; the preprint directory and `lean/OAI/Computability/VPVNP/ClassSeparation.lean` are present at that commit).
 
 **Loop:** Explicit VNP family residual → cut by border arithmetic circuit lower bound → residual: Lean-checked separation (VP ⊊ VNP) under the stated bound → closed by transfer to Hamiltonian cycle and permanent.
 
@@ -1313,9 +1313,9 @@ Vert_F\) is controlled and, via Hoffman–Wielandt, bounds the eigenvalue error 
 
 **Status:** linguistic / participation-residual neighbor (present-day observation; no certificate; overlay-quarantined). Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
 
-## 128. Spectral Gradient Mechanics (Lean-checked frequency-gradient force law)
+## 128. Lean-checked derivations from a proposed frequency-gradient force law (Spectral Gradient Mechanics)
 
-**Source:** Luke Hutchison, “Spectral Gradient Mechanics.” GitHub repository https://github.com/lukehutch/SGM (MIT; repository created 26 November 2026). Claims that all forces result from the spatial gradient of the wave-function frequency \(\mathbf{F} = -\hbar \nabla \omega|_{\mathbf{p}}\). Includes a complete Lean 4 formalization (16 modules, 4,690 lines, 147 theorems, zero `sorry` or custom axioms; Lean v4.36.0 with Mathlib; axioms `propext`, `Classical.choice`, `Quot.sound` only) plus Python symbolic/numerical verification. Gravity recovered from time-dilation gradients; inertia from Rindler frames; equivalence principle as identical rest-frequency prefactors; no graviton from dimensional mismatch.
+**Source:** Luke Hutchison, “Spectral Gradient Mechanics.” GitHub repository https://github.com/lukehutch/SGM (MIT; repository created 26 November 2026). Claims that all forces result from the spatial gradient of the wave-function frequency \(\mathbf{F} = -\hbar \nabla \omega|_{\mathbf{p}}\). Includes a complete Lean 4 formalization (16 modules, 4,690 lines, 147 theorems, zero `sorry` or custom axioms; Lean v4.36.0 with Mathlib; axioms `propext`, `Classical.choice`, `Quot.sound` only) plus Python symbolic/numerical verification. Gravity recovered from time-dilation gradients; inertia from Rindler frames; equivalence principle as identical rest-frequency prefactors; no graviton from dimensional mismatch. Pinned: commit `d54608a350d8bdf49de0eeb1ece51d5fba98c37b` (2026-11-27), the version whose README and files give the counts above (Lean v4.36.0 toolchain, 16 library modules, 4,690 lines, 147 public theorems and lemmas); the repository has since changed substantially, so the counts do not describe its current head.
 
 **Loop:** Lean-checked derivations from the frequency-gradient force law \(\mathbf{F} = -\hbar \nabla \omega|_{\mathbf{p}}\) (time-dilation gravity, Rindler inertia, Maxwell unification in biquaternions; 16 modules, 147 theorems, zero `sorry`, zero custom axioms) → cut against the present-day measure (empirical sheet: the kernel-checked Lean 4 artifact and the accompanying Python symbolic/numerical verification) → cut from overlay (overlay sheet: all forces resulting from the spatial gradient of the wave-function frequency; gravity, inertia and the equivalence principle read as consequences of it; no graviton) → residual that remains: the formalized derivations from the stated force law are accepted by the Lean kernel under the standard axioms only → re-check needs independent validation of the force law itself; the Lean kernel checks the derivations, not the physics. Not re-built here.
 
