@@ -9,7 +9,7 @@ import os
 import random, subprocess, csv, sys, itertools, pathlib, time
 HERE = pathlib.Path(__file__).resolve().parent
 INST = HERE / "instances"
-DRIVER = pathlib.Path(os.environ.get("LEDGER_DRIVER", "../pvsnp-lean/.lake/build/bin/ledger-driver"))
+DRIVER = pathlib.Path(os.environ.get("LEDGER_DRIVER", "../pvsnp/lean/.lake/build/bin/ledger-driver"))
 SEED = 136
 
 # hiddenParityCore from GuardedPooling/Unrestricted.lean (var i -> DIMACS base+i+1; True=positive)

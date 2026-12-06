@@ -1,4 +1,6 @@
-import GuardedPooling
+import GuardedPooling.Dimacs
+import GuardedPooling.BinaryConflict
+import GuardedPooling.Unrestricted
 open GuardedPooling
 
 /-- Ledger driver (harness-side; does not modify pvsnp-lean). For each DIMACS path:
