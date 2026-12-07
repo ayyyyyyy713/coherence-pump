@@ -12,31 +12,17 @@ Named tokens are commentary. They do not claim a measurement the run did not mak
 | commentary:seed-forced-closure | named token | commentary only |
 | commentary:return-exceeds-perturbation | named token | commentary only |
 | commentary:irreducible-under-current-sheet | named token | commentary only |
-
-
 | perfect-resilience residual | commentary only | Bentert & Schmid arXiv:2602.03827; forbidden-minor residual; weak |
 | cognitive-surrender residual | commentary only | Shaw & Nave SSRN 6097646; System-3 residual; weak |
-
-
-
-
 | gravity-regularity residual | commentary only | Carballo-Rubio et al. arXiv:2611.27367; matter-supported regular geometries under second-order spherical theories; weak |
-
-
 | vector-soliton residual | commentary only | Zhou et al. Communications Physics 2024; topological mechanical lattice; superposed-kink residual on multistable potential; weak |
-
-
-
-
 | hypophantasia residual | commentary only | Hal Warfield personal account; external imagery supply (screen, music, short phrases); weak |
-
 | blood-moon residual | commentary only | Mohammadamini et al., N=1 Blood Moon protocol (~178 pp.); drift–coherence residual as qualitative heuristic, not a residual-control inequality; weak |
 | vacuous-RH residual | commentary only | Nielsen, PhilPapers NIEIOT-2, 20 Nov 2026; gap between a type-checking certificate and a non-vacuous geometric or lattice identification; weak |
 | sample-compression residual | commentary only | Cai et al., arXiv:2611.25011; near-quadratic sample compression for all VC classes; weak |
 | RH-replay residual | commentary only | rohanarun/alpoge-rh-replay; independent community replay of Alpöge’s claimed Lean RH proof; weak |
 | SAT-benchmark residual | commentary only | lukehutch/SAT-benchmarks; curated SAT-solver benchmark suites; weak |
 | quantum-compilation residual | commentary only | Sun et al. arXiv:2611.24886; CREST GNN circuit–region scorer with residual fusion head; weak |
-
 | five-worlds residual | commentary only | Russell Impagliazzo, “A Personal View of Average-Case Complexity” (the five worlds), 1995; the gap between a single complexity assumption (P versus NP) and the additional average-case and cryptographic assumptions required to fix a world; weak |
 | self-upgrade residual | commentary only | arXiv:2611.31117 (“Self-Upgrading Embodied Agents,” Fan et al., 21 Nov 2026); the gap between the pre-edit weight tensor and the rank-one correction that reduces the diagnosed verbosity habit; weak |
 | SciNet taxonomy residual | commentary only | https://github.com/lukasalthoff/scinet (SciNet: An O*NET for Science, v1.10.0, released 24 Nov 2026); the gap between the hierarchical task ontology and the observed distribution of researcher time across those tasks; weak |
@@ -96,27 +82,13 @@ Schema id remains `mbcad.receipt.v0` on the kernel receipt. Decorated pack-side 
 
 
 | GCI (RIS-13) | side-quest note only | descriptive scalar residual of dimensional alignment; never a face |
-
 | RIS-13 → 7D spectral reduction | side-quest note only | conjectural coherence-preserving dimensional reduction; never a face |
-
 | RH critical-line residual | side-quest note only | classical error/gap residual under critical-line location; never a face |
-
 | origin-node residual (RIS-13) | side-quest note only | critical-point residual of coherence potential; author-reported; never a face |
-
 | SETI coherence residual (RIS-13) | side-quest note only | proposed detection criterion; unexecuted; never a face |
-
 | eternal-genesis residual | side-quest note only | non-zero residual as generator of next space; fixed point as gateway; never a face |
-
 | heavy-tail measurement residual | side-quest note only | Student-t / near-Cauchy residual on uncertainty-normalized differences (Bailey 2016); never a face |
 | forecast-evaluation residual | side-quest note only | RMSE / MAE residual between predicted and observed fields (weatherbenchX); never a face |
-
-
-
-
-
-
-
-
 | bioelectric-circuit residual | side-quest note only | Levin 2021 Cell residual of ion-channel/gap-junction networks processing morphogenetic information; kickstart residual on Xenopus limb regeneration; never a face |
 
 
