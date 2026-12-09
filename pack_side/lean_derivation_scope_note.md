@@ -1,0 +1,20 @@
+# Lean derivation scope note (pack-side only)
+
+A clean Lean build of a physics program certifies derivations from the stated premises and hypotheses. It does not certify the physical claims.
+
+**Worked example.** Luke Hutchison, "Octonionic Reality" (Paper VI of https://github.com/lukehutch/gr-qc). Self-published: no tag, no release, no DOI. Pinned: commit `3fe269a864a9d50e8b456990f92adbd83c83395c` (2026-12-08). The repository has no LICENSE file at this commit.
+
+**What was checked at the pin (as reported by an independent audit of the pin; not re-run for this note).** The Lean 4.36.0 / Mathlib v4.36.0 build of Paper VI and its shared dependency packages completed with 0 errors. A grep found no `sorry`, `admit`, axiom declaration or `native_decide`. A `collectAxioms` pass over the theorem declarations under `OctonionicReality` returned only `propext`, `Classical.choice` and `Quot.sound`. The Python verification suite passed 682 of 682 checks on a rerun.
+
+**Scope cuts (what the kernel check does and does not cover).**
+
+1. `aperture_hbar_and_heisenberg_bound` (`06_octonionic_reality/lean/OctonionicReality/ThermodynamicsAndFoundations.lean:215`) takes ℏ, G and c as hypotheses, together with Δx·Δp ≥ ℏ/2. It concludes ℏ = (c²/G)Φ_vac. Its docstring calls this a "Dimensional Reparameterization" and says ℏ is not derived algebraically from {c, G} alone.
+2. Born rule: the README (line 44) says the rule is conditionally derived, under detector calibration (D1)–(D4) among other stated premises. No Lean theorem in the Paper VI package is named for the Born rule; the only mention of it there is a label (`thm:born_bell_tsirelson`) inside a docstring. The imported shared package `05_particle_theory` has `stochastic_j3o_born_martingale_instrument`, which is named for Born but states a normalization and preservation property of an instrument, not a derivation of the Born rule; it is not referenced from the Paper VI package.
+3. `oct_bell_gram_associator_tsirelson_and_hall` (`ThermodynamicsAndFoundations.lean:369`): the associator identity and Hall's bound are in the theorem. The clause that attains 2√2 at optimal angles uses correlator values −cos θ evaluated at fixed angles, written into the statement. The docstring points to an imported theorem for a general Tsirelson bound with no cosine assumption. The README's statements of zero signaling and no preferred foliation have no counterpart in this theorem or elsewhere in the Paper VI package. Elsewhere in the repository, `povm_no_signaling` (`05_particle_theory/lean/ParticleTheory/GordonAndCloud.lean:1029`) is a general local-POVM no-signaling statement in a module the Paper VI package does not import; no Lean statement about foliations was found.
+4. The 64-setting qutrit protocol (README line 79, under the heading "Order-3 Laboratory Falsification") has no experimental run reported in the README; it is read here as a proposal. The Lean result `glennie_global_family_maximum` (`GlennieQutritProtocol.lean:520`) bounds a polynomial by 4/27 over unit-sphere parameters and shows that 4/27 is attained.
+
+**Reading.** Each cut separates a kernel-checked derivation, made inside the paper's model from its stated premises and hypotheses, from a physical claim in the prose. This is the residual already recorded for neighbor 128, read here on a later paper of the same repository; the note names no new residual and is not a neighbor.
+
+**Adjacency (L4).** Primary: neighbor 128 (Lean-checked derivations from a proposed frequency-gradient force law (Spectral Gradient Mechanics)), same author and same repository. Next: neighbor 47 (TVE-Formalization (Topological Vacuum Electrodynamics)). Loose contrast: neighbor 142 (Autoformalisation fidelity: Lean acceptance does not certify the natural-language argument (Navier–Stokes example)), whose cut is the translation of natural-language text into Lean, not derivations inside a model versus the physics claimed.
+
+**Status.** Pack-side commentary. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
