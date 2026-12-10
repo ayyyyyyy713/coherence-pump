@@ -27,7 +27,7 @@ Named tokens are commentary. They do not claim a measurement the run did not mak
 | self-upgrade residual | commentary only | arXiv:2611.31117 (“Self-Upgrading Embodied Agents,” Fan et al., 21 Nov 2026); the gap between the pre-edit weight tensor and the rank-one correction that reduces the diagnosed verbosity habit; weak |
 | SciNet taxonomy residual | commentary only | https://github.com/lukasalthoff/scinet (SciNet: An O*NET for Science, v1.10.0, released 24 Nov 2026); the gap between the hierarchical task ontology and the observed distribution of researcher time across those tasks; weak |
 | feast-famine chaos residual | commentary only | Science Advances, doi:10.1126/sciadv.aei7767 (“Asymmetric interactions and feast-famine cycles drive chaos in microbial populations,” McLaughlin, Beardsley, Komarova, Behringer et al., 20 Nov 2026); the gap between deterministic period-doubling trajectories and the long-term orbits that become sensitive to initial conditions under longer famine intervals; weak |
-| neuron-basis residual | commentary only | https://alignment.anthropic.com/2026/neuron-basis-theory/ and https://alignment.anthropic.com/2026/neuron-basis-applications/ (Jasmine Shone & Lisa Dunlap, Anthropic Alignment Science Blog, 23 Nov 202; the gap between a neuron’s activation pattern and the fixed output vector it adds to the residual stream; weak |
+| neuron-basis residual | commentary only | https://alignment.anthropic.com/2026/neuron-basis-theory/ and https://alignment.anthropic.com/2026/neuron-basis-applications/ (Jasmine Shone & Lisa Dunlap, Anthropic Alignment Science Blog, 23 Nov 2026); the gap between a neuron’s activation pattern and the fixed output vector it adds to the residual stream; weak |
 | language-as-IR residual | commentary only | https://www.constantin-rack.com/papers/rack-2026-intermediate-representations.pdf (Constantin Rack, “Programming Languages as Intermediate Representations in the AI-Generated-Code Era”); the gap between human intent and the synthesized code that serves as the intermediate representation consumed by the compiler; weak |
 | forecasting-agent residual | commentary only | https://thinkingmachines.ai/news/training-a-scalable-forecasting-agent/ (Mantic in collaboration with Thinking Machines, 24 Nov 2026); the gap between the agent’s predicted distribution and the observed outcome under the hybrid log-score + reference KL reward; weak |
 | pretraining-loss residual | commentary only | https://metr.org/blog/2026-11-24-interpreting-a-recent-acceleration-in-pretraining-loss/ (METR, Ajeya Cotra, Jean-Stanislas Denain, Tom Cunningham, 24 Nov 2026); the gap between observed log-perplexity on the fixed held-out set and the slower decline predicted by pre-2026 scaling; weak |
@@ -80,7 +80,8 @@ Named tokens are commentary. They do not claim a measurement the run did not mak
 
 Schema id remains `mbcad.receipt.v0` on the kernel receipt. Decorated pack-side objects use `pack-side.decorated.v0` and do not reuse the frozen id. No greybin term enters \(\dot E\).
 
-
+| Greybin term | Receipt key it may annotate | Notes |
+|---|---|---|
 | GCI (RIS-13) | side-quest note only | descriptive scalar residual of dimensional alignment; never a face |
 | RIS-13 → 7D spectral reduction | side-quest note only | conjectural coherence-preserving dimensional reduction; never a face |
 | RH critical-line residual | side-quest note only | classical error/gap residual under critical-line location; never a face |
@@ -90,13 +91,6 @@ Schema id remains `mbcad.receipt.v0` on the kernel receipt. Decorated pack-side 
 | heavy-tail measurement residual | side-quest note only | Student-t / near-Cauchy residual on uncertainty-normalized differences (Bailey 2016); never a face |
 | forecast-evaluation residual | side-quest note only | RMSE / MAE residual between predicted and observed fields (weatherbenchX); never a face |
 | bioelectric-circuit residual | side-quest note only | Levin 2021 Cell residual of ion-channel/gap-junction networks processing morphogenetic information; kickstart residual on Xenopus limb regeneration; never a face |
-
-
-
-
-
-
-
 
 ## Language-layer evolutions (pack-side only)
 

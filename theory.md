@@ -1,8 +1,8 @@
 # Theory — published kernel (`coherence_pump.py`)
 
 Honesty of the file is the feature. This page describes the running stepper.
-The v1.7.3 quaternion / wildcard / horocycle story is archived at
-`archive/v1.7.3-broken/theory.md` and does not apply here.
+The v1.7.3 quaternion / wildcard / horocycle story is archived in
+`archive/v1.7.3-broken/` and does not apply here.
 
 ## Current state
 
