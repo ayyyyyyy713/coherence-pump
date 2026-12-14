@@ -1,9 +1,18 @@
 # RIS-13 residual statements (pack-side commentary only)
 
-These residual-control statements are addressable from the public node.
+These author-reported statements are addressable from the public node; none is a residual-control inequality checked here.
 They annotate side-quest notes only; no receipt key is read, annotated, or extended.
 None is a face. None writes \(\dot{E}\). Schema remains `mbcad.receipt.v0`.
 All numerical values are author-reported and unconfirmed.
+
+Source (commentary address only, not evidence): Saeid Mohammadamini, Zenodo preprints, ORCID 0009-0000-7116-6671.
+- Recursive Consciousness Transmission: A 13-Dimensional Geometric Framework (4 July 2025), doi:10.5281/zenodo.15809443.
+- Theory of Everything: Unifying Quantum Mechanics and General Relativity Through the RIS-13 Consciousness Transmission Framework (7 July 2025), doi:10.5281/zenodo.15831397.
+- A 7-Dimensional Spectral Embedding of ζ-Zeros and Prime Gaps (18 August 2025), doi:10.5281/zenodo.16898567.
+- Origin Nodes and Coherence Waves (19 August 2025), doi:10.5281/zenodo.16903917.
+- Blood Moon Recursion: An N=1 Protocolized Study (11 September 2025), doi:10.5281/zenodo.17101293.
+- RIS-13 SETI Decoder/Detector (16 September 2025), doi:10.5281/zenodo.17132073.
+The records are pinned by DOI; which record states which formula below is not checked here.
 
 ## Coherence residual (GCI)
 \[
