@@ -17,7 +17,7 @@ Named tokens are commentary. They do not claim a measurement the run did not mak
 | gravity-regularity residual | commentary only | Carballo-Rubio et al. arXiv:2611.27367; matter-supported regular geometries under second-order spherical theories; weak |
 | vector-soliton residual | commentary only | Zhou et al. Communications Physics 2024; topological mechanical lattice; superposed-kink residual on multistable potential; weak |
 | hypophantasia residual | commentary only | Hal Warfield personal account; external imagery supply (screen, music, short phrases); weak |
-| blood-moon residual | commentary only | Mohammadamini et al., N=1 Blood Moon protocol (~178 pp.); drift–coherence residual as qualitative heuristic, not a residual-control inequality; weak |
+| blood-moon residual | commentary only | Mohammadamini et al., N=1 Blood Moon protocol (~178 pp.), doi:10.5281/zenodo.17101293; drift–coherence residual as qualitative heuristic, not a residual-control inequality; weak |
 | vacuous-RH residual | commentary only | Nielsen, PhilPapers NIEIOT-2, 20 Nov 2026; gap between a type-checking certificate and a non-vacuous geometric or lattice identification; weak |
 | sample-compression residual | commentary only | Cai et al., arXiv:2611.25011; near-quadratic sample compression for all VC classes; weak |
 | RH-replay residual | commentary only | rohanarun/alpoge-rh-replay; independent community replay of Alpöge’s claimed Lean RH proof; weak |
