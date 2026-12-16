@@ -31,3 +31,13 @@ Moved from neighbors.md by the 2026-11-23 hygiene pass. Original numbers kept fo
 **mbcad reading:** Packing observation of dependency-graph residual. Unused work is cut; participation constraints are enforced at compile time. No shared adjacency with the energy-sheet faces and no term that writes \(\dot{E}\). Overlay readings remain cut-from. Adjacent to language-relay and packing-observation neighbors.
 
 **Status:** linguistic / packing-observation neighbor (dependency-graph residual). Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
+
+## OpenMathLib/OpenBLAS PR #6330: small-matrix NN SGEMM path with exact fallback
+
+**Source:** OpenMathLib/OpenBLAS PR #6330, "Add AVX2+FMA small-matrix NN SGEMM kernel for AMD Zen". Pin: merge commit ff0cc129f51ef63f6c5c50b7ae86d33c8c1311e5 on develop, milestone 0.3.35, unreleased as of 2026-12-15. https://github.com/OpenMathLib/OpenBLAS/pull/6330
+
+**Loop:** Small-matrix NN SGEMM path, used except when M≥40, N≥40 and K>64 all hold, and capped at M·N·K ≤ 32³ when beta≠0; the permit also bounds M≤128, N≤128 and K≤256, with a 64³ product cap at beta=0. All other shapes fall through to the existing routine. Wired for ZEN targets only.
+
+**mbcad reading:** Engineering reference; no residual face claimed. No shared adjacency with the energy-sheet faces and no term that writes \(\dot{E}\).
+
+**Status:** Engineering reference (small-matrix NN SGEMM path with exact fallback). No residual face claimed. No coherence_pump kernel, clock, gate or receipt change. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
