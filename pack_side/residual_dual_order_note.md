@@ -2,7 +2,7 @@
 
 Pack-side utility and commentary: `pack_side/residual_dual_order.py`, with tests in `pack_side/test_residual_dual_order.py`. It is a utility, not a neighbor.
 
-**Empirical face.** Input: a finite configuration and a documented deterministic step rule. Output: the exact tail length \(\mu\) (preperiod), the minimal cycle length \(\lambda\) (period), the cycle states (or their count when large), and an optional dual reading supplied by the caller. If `max_steps` rule applications do not reach a repeated state, the result is `closed=False` with `period=None`. It never guesses. It does not import the kernel or the stepper.
+**Empirical sheet (observations only).** Input: a finite configuration and a documented deterministic step rule. Output: the exact tail length \(\mu\) (preperiod), the minimal cycle length \(\lambda\) (period), the cycle states (or their count when large), and an optional dual reading supplied by the caller. If `max_steps` rule applications do not reach a repeated state, the result is `closed=False` with `period=None`. It never guesses. It does not import the kernel or the stepper.
 
 **Cut.** The executable orbit of a declared rule from a declared start is cut from any narrative reading of the cycle. The orbit is computed. A story told about the cycle is not.
 

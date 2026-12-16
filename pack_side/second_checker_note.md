@@ -2,7 +2,7 @@
 
 Tenet (keithadler/tenet v0.11.5, commit `1a26c998d27215efaa766ec1487d8dd145beac9d`; MIT OR Apache-2.0; https://github.com/keithadler/tenet) is an independent Lean 4 kernel re-checker written in .NET. It is an optional second check, advisory only; its exit status is reported, never fed to the gate, clocks or receipts.
 
-**Scope.** The check applies to Lean artifacts cited by neighbors, for example neighbor 167 (Lean repository github.com/flengyel/CategoricalEssentialIncompleteness, commit 707e2324) and neighbor 168 (artifact github.com/yasirmahmud/lean-hw-trust, tag v0.1.0), and is run on a local copy of the artifact. It is not paired with the coherence_pump kernel.
+**Scope.** The check applies to Lean artifacts cited by neighbors, for example neighbor 167 (Lean repository github.com/flengyel/CategoricalEssentialIncompleteness, commit 707e2324) and technical neighbor 168 (technical-neighbors.md; artifact github.com/yasirmahmud/lean-hw-trust, tag v0.1.0), and is run on a local copy of the artifact. It is not paired with the coherence_pump kernel.
 
 **Command and exit status, as documented by `tenet --help` at v0.11.5.**
 

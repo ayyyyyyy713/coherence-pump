@@ -1,3 +1,5 @@
+> ARCHIVE: superseded snapshot kept for history. The live list is the root neighbors.md; do not cite numbers from here.
+
 # Neighbor patterns (schema-adjacent)
 
 These are empirical or theoretical neighbors. They are not core laws, not faces, and not isomorphisms.
