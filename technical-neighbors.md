@@ -41,3 +41,13 @@ Moved from neighbors.md by the 2026-11-23 hygiene pass. Original numbers kept fo
 **mbcad reading:** Engineering reference; no residual face claimed. No shared adjacency with the energy-sheet faces and no term that writes \(\dot{E}\).
 
 **Status:** Engineering reference (small-matrix NN SGEMM path with exact fallback). No residual face claimed. No coherence_pump kernel, clock, gate or receipt change. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
+
+## keithadler/tenet v0.11.5: independent Lean 4 kernel re-checker in .NET
+
+**Source:** keithadler/tenet v0.11.5 (commit 1a26c998d27215efaa766ec1487d8dd145beac9d; MIT OR Apache-2.0), an independent Lean 4 kernel re-checker written in .NET. https://github.com/keithadler/tenet
+
+**Loop:** It reads compiled .olean files in place and writes nothing to the checked tree. The project describes its result as agreement with Lean's kernel algorithm, not a soundness proof. Local re-check of Mathlib fc4f59e5 on Lean 4.36.0: 790,055 declarations in 11,125 modules, 0 failed.
+
+**mbcad reading:** Engineering reference; no residual face claimed. No shared adjacency with the energy-sheet faces and no term that writes \(\dot{E}\).
+
+**Status:** Engineering reference (independent Lean 4 kernel re-checker). No residual face claimed. No coherence_pump kernel, clock, gate or receipt change. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
