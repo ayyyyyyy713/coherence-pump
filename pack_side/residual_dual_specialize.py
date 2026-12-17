@@ -2,9 +2,9 @@
 
 Specialize a partial rule set against the known fields of recorded rows, keep
 what the rule set settles statically, and emit the rest as a concrete,
-serializable residual with a deterministic SHA-256 digest. Two certificates
-come out of one run: the specialized residual (what the rule set closed and
-left open on the data) and the specializer's own residual (what the rule set
+serializable residual with a deterministic SHA-256 digest. Two deterministic
+records come out of one run: the specialized residual (what the rule set
+closed and left open on the data) and the specializer's own residual (what the rule set
 itself left unused, shadowed or undecidable on that data).
 
 Scope
@@ -14,6 +14,11 @@ Scope
   \\(\\dot{E}\\). Schema remains ``mbcad.receipt.v0``; this module reads
   receipt dictionaries but never writes, extends or relabels that schema. Its
   own output carries the format label ``pack-side.residual-specialize.v0``.
+* Reads recorded ``mbcad.receipt.v0`` dictionaries from a JSON or JSONL file
+  through :func:`load_receipts` (read-only). The kernel prints its receipt as
+  text and writes no JSON, so a recorded file is a transcription of printed
+  receipts; ``pack_side/receipts_v0_recorded.jsonl`` holds the six receipts of
+  the kernel's command-line scenarios.
 * Reads ``harness/136/ledger.csv`` through :mod:`residual_ledger` (same
   validation, same fail-closed behavior). ``solver_ms`` is wall-clock time and
   non-residual: a clause that names it is refused, and it never enters a
@@ -61,6 +66,9 @@ Run
 ---
 ``python3 residual_dual_specialize.py [ledger.csv] [--bound N]
 [--dynamic COL[,COL...]] [--date YYYY-MM-DD] [--json]``
+
+``python3 residual_dual_specialize.py --receipts FILE.jsonl
+[--dynamic KEY[,KEY...]] [--date YYYY-MM-DD] [--json]``
 """
 
 from __future__ import annotations
@@ -105,7 +113,9 @@ __all__ = [
     "format_run",
     "ledger_136_rules",
     "ledger_records",
+    "load_receipts",
     "quiet_center_line",
+    "receipt_v0_rules",
     "run_to_dict",
     "specialize",
     "specialize_ledger",
@@ -345,8 +355,46 @@ def ledger_136_rules(bound: int = DEFAULT_CHARGE_BOUND) -> tuple[Clause, ...]:
     )
 
 
+PUMP_LIVE_LOAD = 0.15  # receipt.schema.md: pump_live is LIVE and load_final > 0.15
+
+
+def receipt_v0_rules() -> tuple[Clause, ...]:
+    """The declared pack-side rule set for recorded mbcad.receipt.v0 receipts.
+
+    Order matters (first match). Every atom names a key of mbcad.receipt.v0.
+    The rules restate readings the schema and the receipt text already give
+    (SINK lists the faces withheld from dE; pump_live is the soft flag
+    LIVE and load_final > 0.15) and add no threshold of their own: the 0.15
+    is the schema's own soft-flag value. Clauses that no recorded receipt
+    decides are kept on purpose, so the specializer's own record reports
+    them as shadowed or unmatched rather than dropping them.
+    """
+    return (
+        Clause("hold-run-not-successful", (Atom("success", "==", False),), "hold"),
+        Clause(
+            "close-deferred-holonomy-withheld",
+            (Atom("thesis", "==", "DEFERRED"), Atom("SINK", "==", ["holonomy"])),
+            "close",
+        ),
+        Clause(
+            "close-live-empty-sink",
+            (Atom("thesis", "==", "LIVE"), Atom("SINK", "==", [])),
+            "close",
+        ),
+        Clause(
+            "close-native-event-record", (Atom("R_event_gate", "==", "NATIVE"),), "close"
+        ),
+        Clause("close-pump-live", (Atom("pump_live", "==", True),), "close"),
+        Clause(
+            "hold-load-above-soft-threshold",
+            (Atom("load_final", ">", PUMP_LIVE_LOAD),),
+            "hold",
+        ),
+    )
+
+
 # ---------------------------------------------------------------------------
-# Certificates
+# Deterministic records
 # ---------------------------------------------------------------------------
 
 
@@ -367,7 +415,7 @@ class ResidualEntry:
 
 @dataclass(frozen=True)
 class SpecializedResidual:
-    """Certificate (a): what the rule set closed and left open on the data."""
+    """Record (a): what the rule set closed and left open on the data."""
 
     source: str
     n_rows: int
@@ -384,7 +432,7 @@ class SpecializedResidual:
 
 @dataclass(frozen=True)
 class SpecializerResidual:
-    """Certificate (b): the remainder of the rule set itself on this data.
+    """Record (b): the remainder of the rule set itself on this data.
 
     unused: clauses that decided no row. shadowed: unused clauses true on at
     least one row when evaluated alone (an earlier clause always took the
@@ -614,6 +662,105 @@ def specialize_receipts(
     return specialize(receipts, rules, dynamic=dynamic, source=source, outside=outside)
 
 
+_RECEIPT_META_KEYS: frozenset[str] = frozenset({"key", "receipt"})
+
+
+def _receipt_items(text: str, suffix: str) -> list[Any]:
+    try:
+        if suffix == ".jsonl":
+            return [json.loads(line) for line in text.splitlines() if line.strip()]
+        doc = json.loads(text)
+    except ValueError as exc:
+        raise SpecializeError(f"receipt file is not valid JSON: {exc}. No partial result.")
+    if isinstance(doc, list):
+        return doc
+    if (
+        isinstance(doc, dict)
+        and doc
+        and not (_RECEIPT_REQUIRED <= set(doc))
+        and all(isinstance(v, dict) for v in doc.values())
+    ):
+        out = []
+        for k, v in doc.items():
+            if "key" in v and v["key"] != k:
+                raise SpecializeError(
+                    f"receipt {k!r}: inner key {v['key']!r} differs. No partial result."
+                )
+            out.append(dict(v, key=k))
+        return out
+    return [doc]
+
+
+def load_receipts(path: str | Path) -> dict[str, dict[str, Any]]:
+    """Read recorded mbcad.receipt.v0 dictionaries from a JSON or JSONL file.
+
+    Accepted shapes, read-only:
+    * JSONL (.jsonl): one object per non-blank line, either a receipt or a
+      wrapper {"key": ..., "receipt": {...}};
+    * JSON: an array of receipts or wrappers, an object mapping keys to
+      receipts, or a single receipt.
+    A receipt without a key is keyed by its 1-based position (r1, ...).
+    A bare receipt that itself carries a key named "key" cannot be told from
+    a wrapper; record such receipts as wrappers. Every receipt must carry
+    thesis, y_shape, SINK and R_event with R_event equal to DIRTY, as in
+    specialize_receipts. A key outside RECEIPT_V0_KEYS, a duplicate key, a
+    wrapper with other fields, or an empty file raises SpecializeError.
+    Nothing is written.
+    """
+    path = Path(path)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise SpecializeError(f"receipt file not found: {path}. No partial result.")
+    except UnicodeDecodeError:
+        raise SpecializeError("receipt file is not UTF-8. No partial result.")
+    items = _receipt_items(text, path.suffix.lower())
+    if not items:
+        raise SpecializeError("receipt file holds no receipts. No partial result.")
+    out: dict[str, dict[str, Any]] = {}
+    for i, item in enumerate(items, start=1):
+        if not isinstance(item, dict):
+            raise SpecializeError(f"receipt {i}: not an object. No partial result.")
+        if "receipt" in item:
+            extra = sorted(set(item) - _RECEIPT_META_KEYS)
+            if extra:
+                raise SpecializeError(
+                    f"receipt {i}: wrapper has fields {extra}. No partial result."
+                )
+            key = item.get("key", f"r{i}")
+            rec = item["receipt"]
+        elif "key" in item and (set(item) - {"key"}) <= RECEIPT_V0_KEYS:
+            # An entry of a key-to-receipt mapping, keyed by the mapping.
+            item = dict(item)
+            key = item.pop("key")
+            rec = item
+        else:
+            key, rec = f"r{i}", item
+        if not isinstance(key, str) or key.strip() == "":
+            raise SpecializeError(f"receipt {i}: key must be a non-empty str. No partial result.")
+        if not isinstance(rec, dict):
+            raise SpecializeError(f"receipt {key!r} is not an object. No partial result.")
+        if key in out:
+            raise SpecializeError(f"duplicate receipt key {key!r}. No partial result.")
+        unknown = sorted(set(rec) - RECEIPT_V0_KEYS)
+        if unknown:
+            raise SpecializeError(
+                f"receipt {key!r}: keys outside mbcad.receipt.v0 {unknown}. No partial result."
+            )
+        missing = sorted(_RECEIPT_REQUIRED - set(rec))
+        if missing:
+            raise SpecializeError(f"receipt {key!r}: missing keys {missing}. No partial result.")
+        if rec.get("R_event") != "DIRTY":
+            raise SpecializeError(f"receipt {key!r}: R_event must be DIRTY. No partial result.")
+        out[key] = rec
+    return out
+
+
+def default_receipts_path() -> Path:
+    """pack_side/receipts_v0_recorded.jsonl, next to this file."""
+    return Path(__file__).resolve().parent / "receipts_v0_recorded.jsonl"
+
+
 # ---------------------------------------------------------------------------
 # Dual reading and closure
 # ---------------------------------------------------------------------------
@@ -808,7 +955,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Specialize the 136 rule set on a ledger and print both residual "
-            "certificates (pack-side; closed is never certified)."
+            "records (pack-side; closed is never certified)."
         )
     )
     parser.add_argument(
@@ -816,6 +963,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         nargs="?",
         default=None,
         help="ledger CSV (default: ../harness/136/ledger.csv relative to this file)",
+    )
+    parser.add_argument(
+        "--receipts",
+        nargs="?",
+        const=str(default_receipts_path()),
+        default=None,
+        metavar="FILE",
+        help=(
+            "specialize receipt_v0_rules() on recorded mbcad.receipt.v0 receipts "
+            "(JSON or JSONL; default file: receipts_v0_recorded.jsonl next to this file)"
+        ),
     )
     parser.add_argument(
         "--bound",
@@ -831,8 +989,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="emit JSON instead of text")
     args = parser.parse_args(list(argv) if argv is not None else None)
-    path = Path(args.ledger) if args.ledger else default_ledger_path()
     dyn = tuple(c for c in (x.strip() for x in args.dynamic.split(",")) if c)
+    if args.receipts is not None:
+        return _main_receipts(args, dyn)
+    path = Path(args.ledger) if args.ledger else default_ledger_path()
     try:
         rows = load_ledger(path)
         rules = ledger_136_rules(args.bound)
@@ -851,6 +1011,65 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write("\n")
     else:
         sys.stdout.write(format_run(run, dual, clo))
+        if line is not None:
+            sys.stdout.write(line + "\n")
+    return 0
+
+
+def format_receipt_run(
+    run: SpecializeRun,
+    clo: Closure | None = None,
+    receipts: Mapping[str, Mapping[str, Any]] | None = None,
+) -> str:
+    """Text report for a receipt run: the shared report, the absent schema
+    keys, and every residual program."""
+    lines = [format_run(run, None, clo).rstrip("\n")]
+    if receipts is not None:
+        absent = sorted(
+            k for k in RECEIPT_V0_KEYS if all(k not in r for r in receipts.values())
+        )
+        lines.append(f"schema keys absent on every receipt: {', '.join(absent) or '(none)'}")
+    lines.append("residual programs:")
+    if not run.specialized.residual:
+        lines.append("  (none)")
+    for e in run.specialized.residual:
+        pend = ", ".join(e.pending) or "(none)"
+        lines.append(f"  {e.key}: {e.state}; pending {pend}; then {e.then or '(none)'}")
+    return "\n".join(lines) + "\n"
+
+
+def _main_receipts(args: argparse.Namespace, dyn: tuple[str, ...]) -> int:
+    if args.ledger is not None:
+        print(
+            "residual_dual_specialize: give either a ledger or --receipts. No partial result.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        unknown = sorted(set(dyn) - RECEIPT_V0_KEYS)
+        if unknown:
+            raise SpecializeError(
+                f"dynamic field(s) {unknown} are not keys of mbcad.receipt.v0. "
+                "No partial result."
+            )
+        receipts = load_receipts(args.receipts)
+        rules = receipt_v0_rules()
+        run = specialize_receipts(
+            receipts, rules, dynamic=dyn, source=Path(args.receipts).name
+        )
+        clo = closure(receipts, rules, dynamic=dyn)
+        line = quiet_center_line(run, args.date) if args.date else None
+    except (ValueError, OSError) as exc:
+        print(f"residual_dual_specialize: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        out = run_to_dict(run, None, clo)
+        if line is not None:
+            out["quiet_center_line"] = line
+        json.dump(out, sys.stdout, indent=2, sort_keys=True)
+        sys.stdout.write("\n")
+    else:
+        sys.stdout.write(format_receipt_run(run, clo, receipts))
         if line is not None:
             sys.stdout.write(line + "\n")
     return 0
