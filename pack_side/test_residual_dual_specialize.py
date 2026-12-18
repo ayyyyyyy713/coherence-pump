@@ -37,6 +37,16 @@ from residual_dual_specialize import (
     load_receipts,
     main,
     receipt_v0_rules,
+    DERIVATION_FORMAT,
+    SPEC_FORMAT,
+    SPLIT_FORMAT,
+    rule_set_spec,
+    rules_from_spec,
+    spec_digest,
+    split_ledger,
+    split_receipts,
+    split_record,
+    verify_derivation,
 )
 from residual_ledger import default_ledger_path, load_ledger
 
@@ -428,6 +438,266 @@ class TestRecordedReceipts(unittest.TestCase):
         src = (here / "residual_dual_specialize.py").read_text()
         self.assertNotIn("import coherence_pump", src)
         self.assertNotIn("from coherence_pump", src)
+
+
+def _reseal(split):
+    """Recompute derivation_sha256 after a change, as a tamperer might."""
+    der = split["derivation"]
+    der["derivation_sha256"] = digest({k: v for k, v in der.items() if k != "derivation_sha256"})
+    return split
+
+
+_SYNTH_RULES = (
+    Clause("hold-neg", (Atom("x", "<", 0),), "hold"),
+    Clause("close-small", (Atom("x", "<=", 10), Atom("tag", "==", "a")), "close"),
+    Clause("close-tagged", (Atom("tag", "in", ["b", "c"]),), "close"),
+    Clause("close-never", (Atom("x", ">", 1000),), "close"),
+)
+_SYNTH = {
+    "r1": {"x": -1, "tag": "a"},
+    "r2": {"x": 3, "tag": "a"},
+    "r3": {"x": 50, "tag": "b"},
+    "r4": {"x": 50, "tag": "z"},
+}
+
+
+class TestSpecHashing(unittest.TestCase):
+    def test_spec_shape_and_stability(self):
+        spec = rule_set_spec(receipt_v0_rules())
+        self.assertEqual(spec["format"], SPEC_FORMAT)
+        self.assertEqual([c["name"] for c in spec["clauses"]],
+                         [c.name for c in receipt_v0_rules()])
+        again = rule_set_spec(rules_from_spec(json.loads(json.dumps(spec))))
+        self.assertEqual(canonical_json(spec), canonical_json(again))
+        self.assertEqual(spec_digest(spec), spec_digest(again))
+        self.assertEqual(len(spec_digest(spec)), 64)
+
+    def test_spec_is_order_and_content_sensitive(self):
+        rules = receipt_v0_rules()
+        base = spec_digest(rule_set_spec(rules))
+        swapped = spec_digest(rule_set_spec((rules[1], rules[0]) + tuple(rules[2:])))
+        changed = spec_digest(rule_set_spec(rules[:5] + (
+            Clause("hold-load-above-soft-threshold", (Atom("load_final", ">", 0.2),), "hold"),)))
+        self.assertNotEqual(base, swapped)
+        self.assertNotEqual(base, changed)
+        self.assertEqual(base, spec_digest(rule_set_spec(receipt_v0_rules())))
+
+    def test_spec_holds_no_input(self):
+        self.assertEqual(set(rule_set_spec(ledger_136_rules())), {"format", "clauses"})
+        self.assertNotEqual(spec_digest(rule_set_spec(ledger_136_rules())),
+                            spec_digest(rule_set_spec(ledger_136_rules(5))))
+
+    def test_rules_from_spec_fail_closed(self):
+        spec = rule_set_spec(_SYNTH_RULES)
+        for bad in ({}, dict(spec, extra=1), dict(spec, format="other"),
+                    dict(spec, clauses="x"), "spec"):
+            with self.assertRaises(SpecializeError):
+                rules_from_spec(bad)
+        bad_atom = copy.deepcopy(spec)
+        bad_atom["clauses"][0]["atoms"][0]["op"] = "~"
+        with self.assertRaises(SpecializeError):
+            rules_from_spec(bad_atom)
+
+
+class TestSplitRecord(unittest.TestCase):
+    def test_synthetic_split_and_verify(self):
+        sp = split_record(_SYNTH, _SYNTH_RULES)
+        self.assertEqual(sp["format"], SPLIT_FORMAT)
+        self.assertEqual(set(sp), {"format", "spec", "inputs", "derivation"})
+        der = sp["derivation"]
+        self.assertEqual(der["spec_sha256"], spec_digest(sp["spec"]))
+        self.assertEqual(der["input_sha256"], specialize(_SYNTH, _SYNTH_RULES).specialized.input_sha256)
+        self.assertEqual([s["key"] for s in der["steps"]], ["r1", "r2", "r3", "r4"])
+        self.assertEqual([s["outcome"] for s in der["steps"]], ["held", "closed", "closed", "open"])
+        self.assertEqual(der["steps"][0]["residual"]["state"], "held")
+        self.assertIsNone(der["steps"][1]["residual"])
+        v = verify_derivation(json.loads(json.dumps(sp)))
+        self.assertTrue(v.ok, v.problems)
+        self.assertEqual([c for c, _ in v.checks],
+                         ["shape", "spec_sha256", "input_sha256", "outside",
+                          "derivation_sha256", "steps", "output"])
+
+    def test_dynamic_steps_record_unknown(self):
+        sp = split_record(_SYNTH, _SYNTH_RULES, dynamic=("x",))
+        step = next(s for s in sp["derivation"]["steps"] if s["key"] == "r3")
+        self.assertEqual(step["clauses"][0]["value"], "unknown")
+        self.assertEqual(step["pending"], ["hold-neg"])
+        self.assertEqual(step["residual"]["then"], "close-tagged")
+        self.assertTrue(verify_derivation(sp).ok)
+
+    def test_ledger_split(self):
+        rows = load_ledger(default_ledger_path())
+        sp = split_ledger(rows)
+        self.assertEqual(sp["derivation"]["input_kind"], "ledger")
+        self.assertIn("solver_ms", sp["derivation"]["refused"])
+        self.assertTrue(all("solver_ms" not in r for r in sp["inputs"].values()))
+        self.assertEqual(len(sp["derivation"]["steps"]), 97)
+        self.assertEqual(sp["derivation"]["output"]["specialized"]["n_closed"], 41)
+        self.assertTrue(verify_derivation(sp).ok)
+        self.assertTrue(verify_derivation(split_ledger(rows, dynamic=("fallback_charge",))).ok)
+
+    def test_split_is_deterministic_and_order_free(self):
+        a = split_record(_SYNTH, _SYNTH_RULES)
+        b = split_record(dict(reversed(list(_SYNTH.items()))), _SYNTH_RULES)
+        self.assertEqual(canonical_json(a), canonical_json(b))
+
+    def test_inputs_not_mutated(self):
+        before = copy.deepcopy(_SYNTH)
+        split_record(_SYNTH, _SYNTH_RULES, dynamic=("tag",))
+        self.assertEqual(_SYNTH, before)
+
+
+class TestRecordedReceiptSplit(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.receipts = load_receipts(default_receipts_path())
+
+    def test_all_known(self):
+        sp = split_receipts(self.receipts, source="receipts_v0_recorded.jsonl")
+        der = sp["derivation"]
+        self.assertEqual(sorted(sp["inputs"]), sorted(self.receipts))
+        self.assertEqual(der["input_sha256"],
+                         "214f241b748b82413e2c51ac133b527491acf0a56bc0e426d0d5009d6bc54cfd")
+        self.assertEqual(len(der["steps"]), 6)
+        self.assertTrue(all(s["outcome"] == "closed" for s in der["steps"]))
+        self.assertEqual(der["output"]["specialized"]["residual_sha256"],
+                         "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945")
+        v = verify_derivation(sp)
+        self.assertTrue(v.ok, v.problems)
+
+    def test_each_recorded_receipt_alone(self):
+        for key, rec in self.receipts.items():
+            sp = split_receipts({key: rec})
+            self.assertEqual(len(sp["derivation"]["steps"]), 1, key)
+            self.assertTrue(verify_derivation(sp).ok, key)
+
+    def test_dynamic_thesis(self):
+        sp = split_receipts(self.receipts, dynamic=("thesis",))
+        steps = {s["key"]: s for s in sp["derivation"]["steps"]}
+        self.assertTrue(all(s["outcome"] == "open" for s in steps.values()))
+        self.assertEqual(steps["colder-live"]["residual"]["then"], "close-native-event-record")
+        self.assertEqual(sp["derivation"]["output"]["specialized"]["residual_sha256"],
+                         "e86c80d4e8c2fd2dada47adecfecbaa168435d61045b7b11c8e69e4d7c749177")
+        self.assertTrue(verify_derivation(sp).ok)
+
+    def test_outside_schema_clause_skipped(self):
+        rules = receipt_v0_rules() + (
+            Clause("close-band", (Atom("holonomy_band", "==", "DEAD"),), "close"),)
+        sp = split_receipts(self.receipts, rules)
+        self.assertEqual(sp["derivation"]["outside"], ["close-band"])
+        self.assertEqual(sp["derivation"]["steps"][0]["clauses"][-1]["value"], "skipped")
+        self.assertTrue(verify_derivation(sp).ok)
+
+
+class TestTamperRejection(unittest.TestCase):
+    def setUp(self):
+        self.sp = split_receipts(load_receipts(default_receipts_path()),
+                                 source="receipts_v0_recorded.jsonl")
+
+    def assertRejected(self, sp, check=None):
+        v = verify_derivation(sp)
+        self.assertFalse(v.ok)
+        self.assertTrue(v.problems)
+        if check is not None:
+            self.assertIn(check, [c for c, good in v.checks if not good], v.problems)
+        return v
+
+    def test_altered_rule(self):
+        sp = copy.deepcopy(self.sp)
+        sp["spec"]["clauses"][5]["atoms"][0]["value"] = 0.2
+        self.assertRejected(sp, "spec_sha256")
+        sp = _reseal(copy.deepcopy(sp))
+        sp["derivation"]["spec_sha256"] = spec_digest(sp["spec"])
+        _reseal(sp)
+        self.assertRejected(sp)
+
+    def test_mismatched_spec_sha256(self):
+        sp = copy.deepcopy(self.sp)
+        sp["derivation"]["spec_sha256"] = "0" * 64
+        self.assertRejected(_reseal(sp), "spec_sha256")
+
+    def test_altered_receipt(self):
+        sp = copy.deepcopy(self.sp)
+        sp["inputs"]["colder-live"]["R_event_gate"] = "ABSENT"
+        self.assertRejected(_reseal(sp), "input_sha256")
+        sp = copy.deepcopy(self.sp)
+        sp["inputs"]["hot-live"]["thesis"] = "DEFERRED"
+        sp["derivation"]["input_sha256"] = digest(sp["inputs"])
+        sp["derivation"]["output"]["specialized"]["input_sha256"] = digest(sp["inputs"])
+        self.assertRejected(_reseal(sp), "steps")
+
+    def test_altered_outcome(self):
+        sp = copy.deepcopy(self.sp)
+        sp["derivation"]["steps"][0]["outcome"] = "open"
+        self.assertRejected(sp, "derivation_sha256")
+        self.assertRejected(_reseal(sp), "steps")
+        sp = copy.deepcopy(self.sp)
+        sp["derivation"]["output"]["specialized"]["n_closed"] = 5
+        self.assertRejected(_reseal(sp), "output")
+
+    def test_missing_step(self):
+        sp = copy.deepcopy(self.sp)
+        del sp["derivation"]["steps"][2]
+        self.assertRejected(_reseal(sp), "steps")
+
+    def test_extra_step(self):
+        sp = copy.deepcopy(self.sp)
+        sp["derivation"]["steps"].append(copy.deepcopy(sp["derivation"]["steps"][0]))
+        self.assertRejected(_reseal(sp), "steps")
+
+    def test_reordered_or_altered_step_values(self):
+        sp = copy.deepcopy(self.sp)
+        st = sp["derivation"]["steps"]
+        st[0], st[1] = st[1], st[0]
+        self.assertRejected(_reseal(sp), "steps")
+        sp = copy.deepcopy(self.sp)
+        sp["derivation"]["steps"][1]["clauses"][0]["value"] = "unknown"
+        self.assertRejected(_reseal(sp), "steps")
+
+    def test_dynamic_list_changed(self):
+        sp = copy.deepcopy(self.sp)
+        sp["derivation"]["dynamic"] = ["thesis"]
+        self.assertRejected(_reseal(sp))
+
+    def test_bad_shapes(self):
+        for bad in (None, [], {}, {"format": SPLIT_FORMAT}, dict(self.sp, extra=1)):
+            self.assertFalse(verify_derivation(bad).ok)
+        sp = copy.deepcopy(self.sp)
+        del sp["derivation"]["steps"]
+        self.assertFalse(verify_derivation(sp).ok)
+
+
+class TestSplitCli(unittest.TestCase):
+    def test_emit_and_verify(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main(["--receipts", "--emit-split"]), 0)
+        sp = json.loads(out.getvalue())
+        self.assertEqual(sp["format"], SPLIT_FORMAT)
+        with tempfile.TemporaryDirectory() as d:
+            good = Path(d) / "split.json"
+            good.write_text(json.dumps(sp))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(main(["--verify", str(good)]), 0)
+            self.assertIn("verified: True", out.getvalue())
+            sp["derivation"]["steps"] = sp["derivation"]["steps"][:-1]
+            bad = Path(d) / "bad.json"
+            bad.write_text(json.dumps(_reseal(sp)))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(main(["--verify", str(bad), "--json"]), 1)
+            self.assertFalse(json.loads(out.getvalue())["ok"])
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(main(["--verify", str(Path(d) / "absent.json")]), 1)
+                self.assertEqual(main(["--receipts", "--verify", str(good)]), 1)
+
+    def test_emit_ledger_split(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main(["--emit-split"]), 0)
+        self.assertTrue(verify_derivation(json.loads(out.getvalue())).ok)
 
 
 if __name__ == "__main__":

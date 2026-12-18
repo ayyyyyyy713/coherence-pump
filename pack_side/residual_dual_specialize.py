@@ -69,6 +69,23 @@ Run
 
 ``python3 residual_dual_specialize.py --receipts FILE.jsonl
 [--dynamic KEY[,KEY...]] [--date YYYY-MM-DD] [--json]``
+
+``python3 residual_dual_specialize.py [--receipts [FILE.jsonl] | ledger.csv]
+--emit-split [--dynamic ...] > split.json``
+
+``python3 residual_dual_specialize.py --verify split.json [--json]``
+
+Hashed spec and split derivation
+--------------------------------
+:func:`rule_set_spec` writes a rule set as canonical JSON (format label and
+clauses in declared order); :func:`spec_digest` is its SHA-256.
+:func:`split_record` (and ``split_receipts``, ``split_ledger``) emit a split
+record with three parts: the spec, the canonical inputs, and the derivation.
+The derivation ties ``spec_sha256``, the input digest, one step per input key
+(every clause value, pending clauses, deciding clause, outcome) and the
+specialized output. :func:`verify_derivation` re-hashes the spec and the
+inputs, replays the specialization from them, and compares every step and
+the output. It reports every mismatch and repairs nothing.
 """
 
 from __future__ import annotations
@@ -116,7 +133,20 @@ __all__ = [
     "load_receipts",
     "quiet_center_line",
     "receipt_v0_rules",
+    "load_split",
+    "format_verification",
+    "verify_derivation",
+    "VerificationRecord",
+    "SPEC_FORMAT",
+    "DERIVATION_FORMAT",
+    "SPLIT_FORMAT",
+    "rule_set_spec",
+    "rules_from_spec",
     "run_to_dict",
+    "spec_digest",
+    "split_ledger",
+    "split_receipts",
+    "split_record",
     "specialize",
     "specialize_ledger",
     "specialize_receipts",
@@ -861,6 +891,419 @@ def closure(
     return Closure(r.closed, r.preperiod, r.period, idem)
 
 
+
+# ---------------------------------------------------------------------------
+# Hashed rule-set spec and split derivation record
+# ---------------------------------------------------------------------------
+
+SPEC_FORMAT = "pack-side.residual-specialize-spec.v0"
+DERIVATION_FORMAT = "pack-side.residual-specialize-derivation.v0"
+SPLIT_FORMAT = "pack-side.residual-specialize-split.v0"
+INPUT_KINDS: tuple[str, ...] = ("records", "ledger", "receipts")
+_OUTSIDE_KINDS: tuple[str, ...] = ("records", "receipts")
+_VALUE_NAMES = {True: "true", False: "false", None: "unknown"}
+_SPLIT_KEYS = frozenset({"format", "spec", "inputs", "derivation"})
+_SPEC_KEYS = frozenset({"format", "clauses"})
+_DERIVATION_KEYS = frozenset(
+    {
+        "format",
+        "spec_sha256",
+        "input_kind",
+        "source",
+        "dynamic",
+        "refused",
+        "outside",
+        "input_sha256",
+        "steps",
+        "output",
+        "derivation_sha256",
+    }
+)
+
+
+def _json_ready(obj: Any) -> Any:
+    """Plain JSON copy through canonical_json (tuples to lists, sorted keys)."""
+    return json.loads(canonical_json(obj))
+
+
+def rule_set_spec(rules: Sequence[Clause]) -> dict[str, Any]:
+    """Canonical spec of a rule set: format label and clauses in declared order.
+
+    Clause order matters (first match), so it is kept. Atom values are
+    written as plain JSON. The spec holds only the declared rule set: no
+    input, no dynamic field, no result.
+    """
+    rules = _check_rules(rules, frozenset())
+    return {"format": SPEC_FORMAT, "clauses": [c.to_dict() for c in rules]}
+
+
+def spec_digest(spec: Mapping[str, Any]) -> str:
+    """SHA-256 of the canonical JSON of a rule-set spec."""
+    return digest(spec)
+
+
+def rules_from_spec(spec: Any) -> tuple[Clause, ...]:
+    """Rebuild the rule set from its spec. Fail-closed on any other shape."""
+    if not isinstance(spec, Mapping) or set(spec) != _SPEC_KEYS:
+        raise SpecializeError("spec must have exactly format and clauses. No partial result.")
+    if spec["format"] != SPEC_FORMAT:
+        raise SpecializeError(f"spec format must be {SPEC_FORMAT}. No partial result.")
+    clauses = spec["clauses"]
+    if not isinstance(clauses, list):
+        raise SpecializeError("spec clauses must be a list. No partial result.")
+    rules = []
+    for i, c in enumerate(clauses):
+        if not isinstance(c, Mapping) or set(c) != {"name", "verdict", "atoms"}:
+            raise SpecializeError(f"spec clause {i}: bad shape. No partial result.")
+        if not isinstance(c["atoms"], list):
+            raise SpecializeError(f"spec clause {i}: atoms must be a list. No partial result.")
+        atoms = []
+        for a in c["atoms"]:
+            if not isinstance(a, Mapping) or set(a) != {"field", "op", "value"}:
+                raise SpecializeError(f"spec clause {i}: bad atom shape. No partial result.")
+            atoms.append(Atom(a["field"], a["op"], a["value"]))
+        rules.append(Clause(c["name"], tuple(atoms), c["verdict"]))
+    rules = _check_rules(rules, frozenset())
+    if canonical_json(rule_set_spec(rules)) != canonical_json(spec):
+        raise SpecializeError("spec is not in canonical form. No partial result.")
+    return rules
+
+
+def _input_payload(records: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """Same canonical input form that specialize() hashes into input_sha256."""
+    return {k: {f: _plain(v) for f, v in sorted(records[k].items())} for k in sorted(records)}
+
+
+def _outside_clauses(rules: Sequence[Clause], input_kind: str) -> tuple[str, ...]:
+    if input_kind != "receipts":
+        return ()
+    return tuple(
+        c.name for c in rules if isinstance(c, Clause) and not c.fields <= RECEIPT_V0_KEYS
+    )
+
+
+def _check_receipt_inputs(records: Mapping[str, Mapping[str, Any]]) -> None:
+    for key, rec in records.items():
+        if not isinstance(rec, Mapping):
+            raise SpecializeError(f"receipt {key!r} is not a mapping. No partial result.")
+        missing = sorted(_RECEIPT_REQUIRED - set(rec))
+        if missing:
+            raise SpecializeError(
+                f"receipt {key!r}: missing keys {missing}. No partial result."
+            )
+        if rec.get("R_event") != "DIRTY":
+            raise SpecializeError(f"receipt {key!r}: R_event must be DIRTY. No partial result.")
+
+
+def _derivation_steps(
+    records: Mapping[str, Mapping[str, Any]],
+    rules: Sequence[Clause],
+    dynamic: Iterable[str],
+    outside: Iterable[str],
+) -> list[dict[str, Any]]:
+    """One step per input key, in sorted key order, with every clause value."""
+    dyn = frozenset(dynamic)
+    skip = frozenset(outside)
+    active = tuple(c for c in rules if c.name not in skip)
+    steps = []
+    for index, key in enumerate(sorted(records)):
+        rec = records[key]
+        values = {c.name: c.evaluate(rec, dyn) for c in active}
+        pending: list[str] = []
+        decided: Clause | None = None
+        for c in active:
+            v = values[c.name]
+            if v is False:
+                continue
+            if v is _UNKNOWN:
+                pending.append(c.name)
+                continue
+            decided = c
+            break
+        if decided is not None and not pending:
+            outcome = "closed" if decided.verdict == "close" else "held"
+            state = None if outcome == "closed" else "held"
+        else:
+            outcome, state = "open", "open"
+        steps.append(
+            {
+                "index": index,
+                "key": key,
+                "clauses": [
+                    {
+                        "name": c.name,
+                        "value": "skipped" if c.name in skip else _VALUE_NAMES[values[c.name]],
+                    }
+                    for c in rules
+                ],
+                "pending": pending,
+                "decided_by": decided.name if decided else None,
+                "outcome": outcome,
+                "residual": None
+                if state is None
+                else {
+                    "key": key,
+                    "state": state,
+                    "pending": [] if state == "held" else list(pending),
+                    "then": decided.name if decided else None,
+                },
+            }
+        )
+    return steps
+
+
+def split_record(
+    records: Mapping[str, Mapping[str, Any]],
+    rules: Sequence[Clause],
+    dynamic: Iterable[str] = (),
+    source: str = "records",
+    input_kind: str = "records",
+    refused: Iterable[str] = (),
+) -> dict[str, Any]:
+    """Emit the split: rule-set spec, canonical inputs, and derivation record.
+
+    input_kind is "records", "ledger" (solver_ms refused as a clause field)
+    or "receipts" (receipt checks as in specialize_receipts; clauses on keys
+    outside mbcad.receipt.v0 are recorded as skipped). The derivation ties
+    spec_sha256, the input digest, one step per input key, and the
+    specialized output (both records of the run, as JSON).
+    """
+    if input_kind not in INPUT_KINDS:
+        raise SpecializeError(f"input_kind must be one of {INPUT_KINDS}. No partial result.")
+    rules = tuple(rules)
+    dyn = tuple(dynamic)
+    refused = tuple(refused) if input_kind != "ledger" else tuple(
+        sorted(set(refused) | set(NON_RESIDUAL_COLUMNS))
+    )
+    if input_kind == "receipts":
+        _check_receipt_inputs(records)
+    outside = _outside_clauses(rules, input_kind)
+    run = specialize(records, rules, dynamic=dyn, source=source, refused=refused, outside=outside)
+    spec = rule_set_spec(rules)
+    inputs = _input_payload(records)
+    body = {
+        "format": DERIVATION_FORMAT,
+        "spec_sha256": spec_digest(spec),
+        "input_kind": input_kind,
+        "source": source,
+        "dynamic": sorted(set(dyn)),
+        "refused": sorted(set(refused)),
+        "outside": list(outside),
+        "input_sha256": digest(inputs),
+        "steps": _derivation_steps(records, rules, dyn, outside),
+        "output": run_to_dict(run),
+    }
+    derivation = dict(body, derivation_sha256=digest(body))
+    return _json_ready(
+        {"format": SPLIT_FORMAT, "spec": spec, "inputs": inputs, "derivation": derivation}
+    )
+
+
+def split_receipts(
+    receipts: Mapping[str, Mapping[str, Any]],
+    rules: Sequence[Clause] | None = None,
+    dynamic: Iterable[str] = (),
+    source: str = "mbcad.receipt.v0 dictionaries",
+) -> dict[str, Any]:
+    """Split record for receipts, default rule set receipt_v0_rules()."""
+    return split_record(
+        receipts,
+        receipt_v0_rules() if rules is None else rules,
+        dynamic=dynamic,
+        source=source,
+        input_kind="receipts",
+    )
+
+
+def split_ledger(
+    rows: Sequence[LedgerRow],
+    rules: Sequence[Clause] | None = None,
+    dynamic: Iterable[str] = (),
+    source: str = "harness/136/ledger.csv",
+) -> dict[str, Any]:
+    """Split record for ledger rows, default rule set ledger_136_rules()."""
+    dyn = tuple(dynamic)
+    bad = sorted(set(dyn) & NON_RESIDUAL_COLUMNS)
+    if bad:
+        raise SpecializeError(f"{bad} is non-residual and cannot be dynamic. No partial result.")
+    unknown = sorted(set(dyn) - set(RESIDUAL_COLUMNS))
+    if unknown:
+        raise SpecializeError(f"unknown dynamic column(s) {unknown}. No partial result.")
+    return split_record(
+        ledger_records(rows),
+        ledger_136_rules() if rules is None else rules,
+        dynamic=dyn,
+        source=source,
+        input_kind="ledger",
+    )
+
+
+@dataclass(frozen=True)
+class VerificationRecord:
+    """Result of verify_derivation. ok is True only when problems is empty."""
+
+    ok: bool
+    checks: tuple[tuple[str, bool], ...]
+    problems: tuple[str, ...]
+    spec_sha256: str | None
+    input_sha256: str | None
+    derivation_sha256: str | None
+
+
+def verify_derivation(split: Any) -> VerificationRecord:
+    """Deterministically check a split record by replaying the specialization.
+
+    Checks, in order: the split shape; the spec is canonical and its digest
+    equals spec_sha256; the inputs are canonical and their digest equals
+    input_sha256 (and the output's input_sha256); the outside-schema list
+    follows from the spec and input kind; the derivation digest; the steps
+    replayed from spec and inputs, one per key in sorted order; and the
+    specialized output recomputed from spec and inputs. Every problem is
+    reported; nothing is repaired.
+    """
+    checks: list[tuple[str, bool]] = []
+    problems: list[str] = []
+
+    def fail(check: str, msg: str) -> None:
+        checks.append((check, False))
+        problems.append(msg)
+
+    def ok(check: str) -> None:
+        checks.append((check, True))
+
+    def result(spec_h=None, in_h=None, der_h=None) -> VerificationRecord:
+        return VerificationRecord(not problems, tuple(checks), tuple(problems), spec_h, in_h, der_h)
+
+    if not isinstance(split, Mapping) or set(split) != _SPLIT_KEYS or split.get("format") != SPLIT_FORMAT:
+        fail("shape", "split record must have format, spec, inputs and derivation")
+        return result()
+    spec, inputs, der = split["spec"], split["inputs"], split["derivation"]
+    if not isinstance(der, Mapping) or set(der) != _DERIVATION_KEYS or der.get("format") != DERIVATION_FORMAT:
+        fail("shape", "derivation must have exactly the derivation fields")
+        return result()
+    ok("shape")
+
+    try:
+        rules = rules_from_spec(spec)
+    except SpecializeError as exc:
+        fail("spec", str(exc))
+        return result()
+    spec_h = spec_digest(spec)
+    if der["spec_sha256"] != spec_h:
+        fail("spec_sha256", "spec_sha256 does not match the spec")
+    else:
+        ok("spec_sha256")
+
+    kind = der["input_kind"]
+    if kind not in INPUT_KINDS:
+        fail("input_kind", f"input_kind must be one of {INPUT_KINDS}")
+        return result(spec_h)
+    if not isinstance(inputs, Mapping) or not all(isinstance(v, Mapping) for v in inputs.values()):
+        fail("inputs", "inputs must map keys to records")
+        return result(spec_h)
+    try:
+        canonical_inputs = canonical_json(inputs) == canonical_json(_input_payload(inputs))
+        in_h = digest(inputs)
+    except (TypeError, ValueError):
+        fail("inputs", "inputs are not canonical JSON")
+        return result(spec_h)
+    if not canonical_inputs:
+        fail("inputs", "inputs are not in canonical form")
+    if kind == "receipts":
+        try:
+            _check_receipt_inputs(inputs)
+        except SpecializeError as exc:
+            fail("inputs", str(exc))
+    if der["input_sha256"] != in_h:
+        fail("input_sha256", "input_sha256 does not match the inputs")
+    out = der["output"]
+    out_in = out.get("specialized", {}).get("input_sha256") if isinstance(out, Mapping) else None
+    if out_in != in_h:
+        fail("output_input_sha256", "output input_sha256 does not match the inputs")
+    if not any(c in ("inputs", "input_sha256", "output_input_sha256") for c, _ in checks if not _):
+        ok("input_sha256")
+
+    if not isinstance(der["dynamic"], list) or not isinstance(der["refused"], list):
+        fail("parameters", "dynamic and refused must be lists")
+        return result(spec_h, in_h)
+    outside = _outside_clauses(rules, kind)
+    if der["outside"] != list(outside):
+        fail("outside", "outside list does not follow from the spec and input kind")
+    else:
+        ok("outside")
+
+    body = {k: v for k, v in der.items() if k != "derivation_sha256"}
+    try:
+        der_h = digest(body)
+    except (TypeError, ValueError):
+        der_h = None
+    if der_h is None or der["derivation_sha256"] != der_h:
+        fail("derivation_sha256", "derivation_sha256 does not match the derivation")
+    else:
+        ok("derivation_sha256")
+
+    try:
+        replay = split_record(
+            inputs,
+            rules,
+            dynamic=tuple(der["dynamic"]),
+            source=der["source"],
+            input_kind=kind,
+            refused=tuple(der["refused"]),
+        )["derivation"]
+    except (SpecializeError, TypeError, ValueError) as exc:
+        fail("replay", f"replay failed: {exc}")
+        return result(spec_h, in_h, der_h)
+
+    steps = der["steps"]
+    want = replay["steps"]
+    if not isinstance(steps, list):
+        fail("steps", "steps must be a list")
+    else:
+        if len(steps) != len(want):
+            problems.append(f"step count {len(steps)} differs from replayed {len(want)}")
+        for i, (got, exp) in enumerate(zip(steps, want)):
+            if canonical_json(got) != canonical_json(exp):
+                key = got.get("key") if isinstance(got, Mapping) else None
+                problems.append(f"step {i} ({key}) differs from the replayed step")
+        if any(p.startswith("step") for p in problems):
+            checks.append(("steps", False))
+        else:
+            ok("steps")
+    try:
+        same_out = canonical_json(out) == canonical_json(replay["output"])
+    except (TypeError, ValueError):
+        same_out = False
+    if not same_out:
+        fail("output", "output differs from the replayed specialization")
+    else:
+        ok("output")
+    return result(spec_h, in_h, der_h)
+
+
+def load_split(path: str | Path) -> Any:
+    """Read a split record from a JSON file, read-only."""
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise SpecializeError(f"split file not found: {path}. No partial result.")
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise SpecializeError(f"split file is not valid JSON: {exc}. No partial result.")
+
+
+def format_verification(v: VerificationRecord) -> str:
+    lines = ["residual_dual_specialize verify (pack-side; deterministic replay)"]
+    lines.append(f"verified: {v.ok}")
+    for name, good in v.checks:
+        lines.append(f"  {name}: {'ok' if good else 'FAILED'}")
+    lines.append(f"spec sha256:       {v.spec_sha256}")
+    lines.append(f"input sha256:      {v.input_sha256}")
+    lines.append(f"derivation sha256: {v.derivation_sha256}")
+    if v.problems:
+        lines.append("problems:")
+        lines += [f"  {p}" for p in v.problems]
+    return "\n".join(lines) + "\n"
+
 # ---------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------
@@ -988,8 +1431,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--date", default=None, help="also print a quiet-center line for this date"
     )
     parser.add_argument("--json", action="store_true", help="emit JSON instead of text")
+    parser.add_argument(
+        "--emit-split",
+        action="store_true",
+        help="print the split record (spec, inputs, derivation) as JSON",
+    )
+    parser.add_argument(
+        "--verify",
+        metavar="SPLIT.json",
+        default=None,
+        help="verify a split record by deterministic replay; exit 0 if verified, 1 otherwise",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
     dyn = tuple(c for c in (x.strip() for x in args.dynamic.split(",")) if c)
+    if args.verify is not None:
+        return _main_verify(args)
+    if args.emit_split:
+        return _main_emit_split(args, dyn)
     if args.receipts is not None:
         return _main_receipts(args, dyn)
     path = Path(args.ledger) if args.ledger else default_ledger_path()
@@ -1073,6 +1531,51 @@ def _main_receipts(args: argparse.Namespace, dyn: tuple[str, ...]) -> int:
         if line is not None:
             sys.stdout.write(line + "\n")
     return 0
+
+
+def _main_emit_split(args: argparse.Namespace, dyn: tuple[str, ...]) -> int:
+    try:
+        if args.receipts is not None:
+            if args.ledger is not None:
+                raise SpecializeError("give either a ledger or --receipts. No partial result.")
+            unknown = sorted(set(dyn) - RECEIPT_V0_KEYS)
+            if unknown:
+                raise SpecializeError(
+                    f"dynamic field(s) {unknown} are not keys of mbcad.receipt.v0. "
+                    "No partial result."
+                )
+            split = split_receipts(
+                load_receipts(args.receipts), dynamic=dyn, source=Path(args.receipts).name
+            )
+        else:
+            path = Path(args.ledger) if args.ledger else default_ledger_path()
+            split = split_ledger(load_ledger(path), ledger_136_rules(args.bound), dynamic=dyn)
+    except (ValueError, OSError) as exc:
+        print(f"residual_dual_specialize: {exc}", file=sys.stderr)
+        return 1
+    json.dump(split, sys.stdout, indent=2, sort_keys=True)
+    sys.stdout.write("\n")
+    return 0
+
+
+def _main_verify(args: argparse.Namespace) -> int:
+    if args.ledger is not None or args.receipts is not None or args.emit_split:
+        print(
+            "residual_dual_specialize: --verify takes only a split file. No partial result.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        v = verify_derivation(load_split(args.verify))
+    except (ValueError, OSError) as exc:
+        print(f"residual_dual_specialize: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        json.dump(asdict(v), sys.stdout, indent=2, sort_keys=True)
+        sys.stdout.write("\n")
+    else:
+        sys.stdout.write(format_verification(v))
+    return 0 if v.ok else 1
 
 
 if __name__ == "__main__":
