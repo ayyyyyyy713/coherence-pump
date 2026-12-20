@@ -27,8 +27,9 @@ Claim kinds: `executable-recheck` (a command in this repository reproduces the s
 | C17 | `pack_side/closed_structure_shared_residual.md` | Closed-structure shared residual; named adjacency only. | commentary-only | none — commentary only; author-reported values not rerun | none (skipped-unverified) | no |
 | C18 | `pack_side/mnet_residual_note.md` | Mnet residual note; invariant suite read as a standalone record. | commentary-only | none — commentary only; author-reported values not rerun | none (skipped-unverified) | no |
 | C19 | `pack_side/residual_packing_note.md` | Residual-control packing definition note. | commentary-only | none — commentary only; author-reported values not rerun | none (skipped-unverified) | no |
+| C20 | `pack_side/quiet_center_log.md` | Separate stdlib verifier, sharing no code with residual_dual_specialize.py, rebuilds the split record of the six recorded receipts with the declared receipt rule set: spec sha256 8ba86b36b2bd, input sha256 214f241b748b, derivation sha256 71ec6117d24e; its replay checks pass, and the three digests match the prefixes anchored in quiet_center_log.md. | executable-recheck | `python3 verify_split_record.py --receipts` | exit 0; `verified: True`; `  anchor: ok`; `spec sha256:       8ba86b36b2bd9cc68ce2c5a74b02f4a222c8d2452065718f91a5b139f52b3139`; `input sha256:      214f241b748b82413e2c51ac133b527491acf0a56bc0e426d0d5009d6bc54cfd`; `derivation sha256: 71ec6117d24e88e1b4487829321b4814eb93e97bc6e978a5d808dcd4fcc385d3` | no |
 
-**Human reviewed.** `yes` or `no`. `no` means no recorded human line-by-line review of the underlying proof, derivation, or source is on file in this repository. Every row is `no` today (0/19). A row becomes `yes` only after an explicit human review of that claim is recorded; a passing recheck alone does not change it.
+**Human reviewed.** `yes` or `no`. `no` means no recorded human line-by-line review of the underlying proof, derivation, or source is on file in this repository. Every row is `no` today (0/20). A row becomes `yes` only after an explicit human review of that claim is recorded; a passing recheck alone does not change it.
 
 **Runner.** `python3 claim_recheck_audit.py` reruns each `executable-recheck` claim, checks the exit code and every marker, checks file digests, marks each `commentary-only` row `skipped-unverified`, and prints the human-reviewed counts, the trusted base, the known holes, and one line per claim with its human-reviewed value. `--json` prints the audit record: format label, `ok`, summary counts (including `human_reviewed_yes` and `human_reviewed_no`), `trusted_base`, `known_holes`, per-claim results (status, commands, exit codes, stdout digests, problems, and `human_reviewed` as `yes` or `no`), and `audit_sha256` over the canonical JSON of the record without that field. Before it is hashed, each stdout has the repository root replaced by `<repo>` and the numbers on a `solver_ms` line (wall-clock timings) replaced by `<timing>`, so the record depends on neither the checkout location nor wall-clock time, and repeat runs are byte-identical. Exit 0 when every executable-recheck claim passes, 1 otherwise. An unknown claim kind, a duplicate claim ID, a missing source file, or a `human_reviewed` value that is not a yes/no bool fails closed with exit 1.
 
@@ -39,16 +40,17 @@ The audit record (`pack-side.claim-recheck-audit.v0`, a format label only, not a
 **Trusted base.**
 
 - the local Python interpreter and its standard library
-- the pack_side/ scripts invoked: residual_dual_order.py, residual_dual_specialize.py, residual_ledger.py, and claim_recheck_audit.py
+- the pack_side/ scripts invoked: residual_dual_order.py, residual_dual_specialize.py, residual_ledger.py, verify_split_record.py, and claim_recheck_audit.py
 - the checked-in recorded receipt file pack_side/receipts_v0_recorded.jsonl, the checked-in ledger harness/136/ledger.csv read by the pack_side/ scripts, and the digests recorded in pack_side/
 - the registry and table parity tests in pack_side/test_claim_recheck_audit.py
 
 **Known holes / not covered.**
 
-- no second, separate evaluator: split-record verification replays the derivation through the same module that wrote it
+- split records of format pack-side.residual-specialize-split.v0 have a separate verifier, pack_side/verify_split_record.py, that shares no code with residual_dual_specialize.py and checks the digests against prefixes recorded in pack_side/quiet_center_log.md; both still run on the same Python standard library and host runtime
+- the other pack-side scripts (residual_dual_order.py, residual_ledger.py, and residual_dual_specialize.py outside split records) are still checked by replaying them through themselves, with no second, separate evaluator
 - no harness/ or Lean 4 rerun
 - no outside-repository or network check of the author-reported commentary-only notes (C11-C19)
-- no external trust anchor beyond this repository's own git history and pack_side/quiet_center_log.md
+- no trust anchor outside this repository: the anchor check ties a split record to pack_side/quiet_center_log.md, a file in the same repository and git history
 - internal consistency only; the audit is not a certification
 
 **Re-check.** From `pack_side/`, run `python3 claim_recheck_audit.py` and `python3 claim_recheck_audit.py --json`, and `python -m unittest test_claim_recheck_audit`.

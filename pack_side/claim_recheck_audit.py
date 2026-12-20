@@ -64,7 +64,8 @@ HUMAN_REVIEWED_NO = "no"
 TRUSTED_BASE: tuple[str, ...] = (
     "the local Python interpreter and its standard library",
     "the pack_side/ scripts invoked: residual_dual_order.py, "
-    "residual_dual_specialize.py, residual_ledger.py, and claim_recheck_audit.py",
+    "residual_dual_specialize.py, residual_ledger.py, verify_split_record.py, "
+    "and claim_recheck_audit.py",
     "the checked-in recorded receipt file pack_side/receipts_v0_recorded.jsonl, "
     "the checked-in ledger harness/136/ledger.csv read by the pack_side/ scripts, "
     "and the digests recorded in pack_side/",
@@ -72,13 +73,20 @@ TRUSTED_BASE: tuple[str, ...] = (
 )
 
 KNOWN_HOLES: tuple[str, ...] = (
-    "no second, separate evaluator: split-record verification replays the "
-    "derivation through the same module that wrote it",
+    "split records of format pack-side.residual-specialize-split.v0 have a "
+    "separate verifier, pack_side/verify_split_record.py, that shares no code "
+    "with residual_dual_specialize.py and checks the digests against prefixes "
+    "recorded in pack_side/quiet_center_log.md; both still run on the same "
+    "Python standard library and host runtime",
+    "the other pack-side scripts (residual_dual_order.py, residual_ledger.py, "
+    "and residual_dual_specialize.py outside split records) are still checked "
+    "by replaying them through themselves, with no second, separate evaluator",
     "no harness/ or Lean 4 rerun",
     "no outside-repository or network check of the author-reported "
     "commentary-only notes (C11-C19)",
-    "no external trust anchor beyond this repository's own git history and "
-    "pack_side/quiet_center_log.md",
+    "no trust anchor outside this repository: the anchor check ties a split "
+    "record to pack_side/quiet_center_log.md, a file in the same repository "
+    "and git history",
     "internal consistency only; the audit is not a certification",
 )
 
@@ -437,6 +445,30 @@ CLAIMS: tuple[Claim, ...] = (
         "pack_side/residual_packing_note.md",
         "Residual-control packing definition note.",
         COMMENTARY,
+    ),
+    Claim(
+        "C20",
+        "pack_side/quiet_center_log.md",
+        "Separate stdlib verifier, sharing no code with "
+        "residual_dual_specialize.py, rebuilds the split record of the six "
+        "recorded receipts with the declared receipt rule set: spec sha256 "
+        "8ba86b36b2bd, input sha256 214f241b748b, derivation sha256 "
+        "71ec6117d24e; its replay checks pass, and the three digests match "
+        "the prefixes anchored in quiet_center_log.md.",
+        EXECUTABLE,
+        (
+            Step(
+                ("verify_split_record.py", "--receipts"),
+                0,
+                (
+                    "verified: True",
+                    "  anchor: ok",
+                    "spec sha256:       8ba86b36b2bd9cc68ce2c5a74b02f4a222c8d2452065718f91a5b139f52b3139",
+                    "input sha256:      214f241b748b82413e2c51ac133b527491acf0a56bc0e426d0d5009d6bc54cfd",
+                    "derivation sha256: 71ec6117d24e88e1b4487829321b4814eb93e97bc6e978a5d808dcd4fcc385d3",
+                ),
+            ),
+        ),
     ),
 )
 
