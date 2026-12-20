@@ -164,7 +164,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "9b49bc03530cfc14cde189926c364b227bbd0b87aec2d966eeb52ba552473224",
+        "68f1b9570435443df3027f5794189c72e8e4b155248abe9244813a12d5afdd3c",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),

@@ -72,7 +72,7 @@ Nothing is repaired. A drifted row stays drifted until the source note and the r
 | `C17` | `pack_side/closed_structure_shared_residual.md` | `1b071723b063c0e0bc4ede115bb6d29f4f3f45847febc1c39f65085132ae611a` | `Closed-structure shared residual`; `Named adjacency only` |
 | `C18` | `pack_side/mnet_residual_note.md` | `3ba4ba7dd16cd7884f6e27fcba6fbf00dd40b58b0a0bb991cc920f7092469de7` | `Mnet residual note`; `standalone invariant record` |
 | `C19` | `pack_side/residual_packing_note.md` | `aa3531abce99621b670519532d09cd912648dd370ffd6fde02ad85c9bd1b3108` | `Residual-control packing` |
-| `C20` | `pack_side/quiet_center_log.md` | `9b49bc03530cfc14cde189926c364b227bbd0b87aec2d966eeb52ba552473224` | `verify_split_record.py`; `residual_dual_specialize.py`; `six recorded receipts`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e` |
+| `C20` | `pack_side/quiet_center_log.md` | `68f1b9570435443df3027f5794189c72e8e4b155248abe9244813a12d5afdd3c` | `verify_split_record.py`; `residual_dual_specialize.py`; `six recorded receipts`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e` |
 | `C21` | `pack_side/checked_negative_results.md` | `1c8d35bf113087361f1635015d278f4a6bd40b80bb01e95c17ac4b7246802c0d` | `N01`; `136 ledger`; `0087f84d3859`; `077ab07ebdf9`; `b4dc1c7b1154`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e`; `anchor: FAILED`; `verify_split_record.py`; `exit 1` |
 
 **Statement check.** From `pack_side/`, run `python3 statement_anchor_check.py` and `python3 statement_anchor_check.py --json`. The format label `pack-side.statement-anchor-check.v0` names the check's output only; it is not a schema. Exit 0 when every claim's statement is anchored, 1 otherwise.
@@ -135,6 +135,30 @@ Fail closed: a claim without a profile, a profile for an unknown claim, a `check
 
 The claim-to-recheck audit runs this verifier for C01-C10. Each of those rows carries a `separate_verifier` block with the verifier path, `status` (`passed` or `failed`), the number of checks, and the problems found; a failed separate-verifier check makes the row `failed` and its kill status `falsified`. C01-C10 therefore have `checked_by` `separate-verifier` (checked_by separate-verifier 12, self-replay 0, none 9). Agreement between two evaluators is internal consistency; both evaluators run on the same Python standard library and host runtime.
 
+## Out-of-repo trust anchor bundle
+
+`pack_side/trust_anchor_bundle.py` is a standalone utility, standard library only, that imports nothing from any other `pack_side/` module; it reads the live `audit_sha256` by running `claim_recheck_audit.py --json` as a separate process, and builds no bundle if that audit exits non-zero or does not report `ok` true. It is not invoked by `claim_recheck_audit.py`, so it is not listed in the trusted base. It exports a deterministic digest bundle that the owner can keep outside the repository, and verifies the repository against such an external copy. No bundle is kept in the repository, and the claim count stays 21.
+
+The bundle is a JSON record with format label `pack-side.trust-anchor-bundle.v0` (a format label only, not a schema; schema remains `mbcad.receipt.v0`) and these top-level fields:
+
+- `format`: the format label;
+- `files`: sorted relative POSIX paths and SHA-256 digests of every regular file under `pack_side/` (excluding `__pycache__` and `.pyc` / `.pyo` files), plus `harness/136/ledger.csv`;
+- `quiet_center_log_sha256`: the SHA-256 of `pack_side/quiet_center_log.md`;
+- `audit_sha256`: the live `audit_sha256` of `claim_recheck_audit.py --json`;
+- `bundle_sha256`: the SHA-256 of the canonical JSON (sorted keys, no spaces, ASCII only) of the bundle without this field, so the owner can pin either the whole JSON file or this single 64-hex digest outside the repository.
+
+The exported file is written with sorted keys, two-space indent, and a final newline, so repeat exports are byte-identical.
+
+CLI, from `pack_side/`:
+
+- `python3 trust_anchor_bundle.py --export PATH` writes the bundle to `PATH` and prints its summary and `bundle_sha256`. A `PATH` inside the repository tree is refused with exit 1; the path and the repository root are resolved with `Path.resolve()`, so a relative path, a `..` segment, or a symlink into the repository is refused too. `--allow-in-repo-for-test` overrides the refusal for test use only.
+- `python3 trust_anchor_bundle.py --verify PATH` checks the bundle and compares it with the live repository. `--expected-bundle-sha256 HEX` also requires the pinned digest, and `--json` prints a deterministic JSON result (format label `pack-side.trust-anchor-bundle-verify.v0`).
+- `python3 trust_anchor_bundle.py --print` (with optional `--json`) prints the bundle to stdout without writing a file.
+
+Verification exits 1, fail closed, on a missing bundle file, malformed JSON, a wrong format label, missing or extra top-level keys, a digest that is not 64 lowercase hex digits, a `bundle_sha256` mismatch or an `--expected-bundle-sha256` mismatch, a listed file missing from the repository, an extra regular file under `pack_side/`, any file digest mismatch (including `harness/136/ledger.csv` and `pack_side/quiet_center_log.md`), a `quiet_center_log_sha256` that differs from `files` or from disk, a live `audit_sha256` mismatch, or a live audit that fails. Nothing in the repository is changed or repaired.
+
+An external trust anchor takes effect only once the owner exports and pins a bundle outside the repository and verifies against that external copy. A bundle kept inside the repository and its git history anchors nothing outside it. `verify_split_record.py --anchor-log` likewise accepts an external copy of `quiet_center_log.md`.
+
 ## Trusted base and known holes
 
 The audit record (`pack-side.claim-recheck-audit.v0`, a format label only, not a schema) carries the same two lists in its `trusted_base` and `known_holes` fields.
@@ -152,10 +176,10 @@ The audit record (`pack-side.claim-recheck-audit.v0`, a format label only, not a
 - residual_dual_order.py, residual_ledger.py, and residual_dual_specialize.py (non-split outputs and split records) are also recomputed by a second, separate evaluator, pack_side/verify_pack_computations.py, which shares no code with them; both evaluators still run on the same Python standard library and host runtime
 - no harness/ or Lean 4 rerun
 - no outside-repository or network check of the author-reported commentary-only notes (C11-C19)
-- no trust anchor outside this repository: the anchor check ties a split record to pack_side/quiet_center_log.md, a file in the same repository and git history
+- no trust anchor outside this repository is in effect: the anchor check ties a split record to pack_side/quiet_center_log.md, a file in the same repository and git history; pack_side/trust_anchor_bundle.py exports and verifies a deterministic digest bundle, and verify_split_record.py --anchor-log accepts an external copy of quiet_center_log.md, but an external trust anchor only takes effect once the owner exports and pins a bundle outside the repository and verifies against that external copy
 - statement anchors are recorded by hand in pack_side/statement_anchor_check.py; the check ties each summary to the text and sha256 of its source note in the same repository and git history, not to anything outside it
 - internal consistency only; the audit is not a certification
 
-**Re-check.** From `pack_side/`, run `python3 claim_recheck_audit.py` and `python3 claim_recheck_audit.py --json`, `python3 statement_anchor_check.py`, `python3 statement_anchor_check.py --json`, `python3 verify_pack_computations.py --all`, `python3 verify_pack_computations.py --all --json`, `python -m unittest test_claim_recheck_audit`, `python -m unittest test_statement_anchor_check`, `python -m unittest test_verification_profile`, and `python -m unittest test_verify_pack_computations`.
+**Re-check.** From `pack_side/`, run `python3 claim_recheck_audit.py` and `python3 claim_recheck_audit.py --json`, `python3 statement_anchor_check.py`, `python3 statement_anchor_check.py --json`, `python3 verify_pack_computations.py --all`, `python3 verify_pack_computations.py --all --json`, `python -m unittest test_claim_recheck_audit`, `python -m unittest test_statement_anchor_check`, `python -m unittest test_verification_profile`, `python -m unittest test_verify_pack_computations`, and `python -m unittest test_trust_anchor_bundle`.
 
 **Status.** Pack-side utility and commentary. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.

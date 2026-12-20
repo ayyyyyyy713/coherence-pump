@@ -125,9 +125,13 @@ KNOWN_HOLES: tuple[str, ...] = (
     "no harness/ or Lean 4 rerun",
     "no outside-repository or network check of the author-reported "
     "commentary-only notes (C11-C19)",
-    "no trust anchor outside this repository: the anchor check ties a split "
-    "record to pack_side/quiet_center_log.md, a file in the same repository "
-    "and git history",
+    "no trust anchor outside this repository is in effect: the anchor check "
+    "ties a split record to pack_side/quiet_center_log.md, a file in the same "
+    "repository and git history; pack_side/trust_anchor_bundle.py exports and "
+    "verifies a deterministic digest bundle, and verify_split_record.py "
+    "--anchor-log accepts an external copy of quiet_center_log.md, but an "
+    "external trust anchor only takes effect once the owner exports and pins "
+    "a bundle outside the repository and verifies against that external copy",
     "statement anchors are recorded by hand in pack_side/statement_anchor_check.py; the check ties each summary to the text and sha256 of its source note in the same repository and git history, not to anything outside it",
     "internal consistency only; the audit is not a certification",
 )
