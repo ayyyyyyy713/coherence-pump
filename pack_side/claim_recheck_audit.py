@@ -53,6 +53,9 @@ COMMENTARY_COMMAND = "none \u2014 commentary only; author-reported values not re
 PASSED = "passed"
 FAILED = "failed"
 SKIPPED = "skipped-unverified"
+NOT_YET_FALSIFIED = "not-yet-falsified"
+FALSIFIED = "falsified"
+NOT_CHECKED = "not-checked"
 
 # Human review is recorded per claim as a bool and written as "yes" / "no".
 # "no" means no recorded human line-by-line review of the underlying proof,
@@ -146,6 +149,7 @@ class Claim:
     steps: tuple[Step, ...] = ()
     file_checks: tuple[tuple[str, str], ...] = ()
     human_reviewed: bool = False
+    kill_condition: str = ""
 
     def human_reviewed_text(self) -> str:
         return HUMAN_REVIEWED_YES if self.human_reviewed else HUMAN_REVIEWED_NO
@@ -184,6 +188,11 @@ CLAIMS: tuple[Claim, ...] = (
                 ),
             ),
         ),
+        kill_condition=(
+            "falsified if python3 residual_dual_order.py: exit code is not 0, the "
+            "command cannot run, stdout lacks any of the 6 expected marker(s); "
+            "otherwise not-yet-falsified"
+        ),
     ),
     Claim(
         "C02",
@@ -207,6 +216,11 @@ CLAIMS: tuple[Claim, ...] = (
                     "status: ok=97",
                 ),
             ),
+        ),
+        kill_condition=(
+            "falsified if python3 residual_ledger.py: exit code is not 0, the "
+            "command cannot run, stdout lacks any of the 7 expected marker(s); "
+            "otherwise not-yet-falsified"
         ),
     ),
     Claim(
@@ -233,6 +247,11 @@ CLAIMS: tuple[Claim, ...] = (
                 ),
             ),
         ),
+        kill_condition=(
+            "falsified if python3 residual_dual_specialize.py: exit code is not "
+            "0, the command cannot run, stdout lacks any of the 9 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
     ),
     Claim(
         "C04",
@@ -252,6 +271,11 @@ CLAIMS: tuple[Claim, ...] = (
                     "closure: closed=True preperiod=0 period=1 idempotent=True",
                 ),
             ),
+        ),
+        kill_condition=(
+            "falsified if python3 residual_dual_specialize.py --dynamic "
+            "fallback_charge: exit code is not 0, the command cannot run, stdout "
+            "lacks any of the 4 expected marker(s); otherwise not-yet-falsified"
         ),
     ),
     Claim(
@@ -284,6 +308,13 @@ CLAIMS: tuple[Claim, ...] = (
                 "710ebd2c58e51743a79b8b17ef31aad67fe57329174bf2c89a3f378d945665e0",
             ),
         ),
+        kill_condition=(
+            "falsified if python3 residual_dual_specialize.py --receipts: exit "
+            "code is not 0, the command cannot run, stdout lacks any of the 9 "
+            "expected marker(s); or pack_side/receipts_v0_recorded.jsonl is "
+            "missing or its sha256 is not 710ebd2c58e5; otherwise "
+            "not-yet-falsified"
+        ),
     ),
     Claim(
         "C06",
@@ -304,6 +335,11 @@ CLAIMS: tuple[Claim, ...] = (
                     "closure: closed=True preperiod=0 period=1 idempotent=True",
                 ),
             ),
+        ),
+        kill_condition=(
+            "falsified if python3 residual_dual_specialize.py --receipts "
+            "--dynamic thesis: exit code is not 0, the command cannot run, stdout "
+            "lacks any of the 5 expected marker(s); otherwise not-yet-falsified"
         ),
     ),
     Claim(
@@ -330,6 +366,14 @@ CLAIMS: tuple[Claim, ...] = (
                 ),
             ),
         ),
+        kill_condition=(
+            "falsified if python3 residual_dual_specialize.py --receipts "
+            "--emit-split: exit code is not 0, the command cannot run, stdout "
+            "lacks any of the 1 expected marker(s); or python3 "
+            "residual_dual_specialize.py --verify SPLIT.json: exit code is not 0, "
+            "the command cannot run, stdout lacks any of the 4 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
     ),
     Claim(
         "C08",
@@ -352,6 +396,13 @@ CLAIMS: tuple[Claim, ...] = (
                 ),
             ),
         ),
+        kill_condition=(
+            "falsified if python3 residual_dual_specialize.py --receipts "
+            "--emit-split --dynamic thesis: exit code is not 0, the command "
+            "cannot run; or python3 residual_dual_specialize.py --verify "
+            "SPLIT.json: exit code is not 0, the command cannot run, stdout lacks "
+            "any of the 3 expected marker(s); otherwise not-yet-falsified"
+        ),
     ),
     Claim(
         "C09",
@@ -373,6 +424,13 @@ CLAIMS: tuple[Claim, ...] = (
                 ),
             ),
         ),
+        kill_condition=(
+            "falsified if python3 residual_dual_specialize.py --emit-split: exit "
+            "code is not 0, the command cannot run; or python3 "
+            "residual_dual_specialize.py --verify SPLIT.json: exit code is not 0, "
+            "the command cannot run, stdout lacks any of the 4 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
     ),
     Claim(
         "C10",
@@ -391,60 +449,112 @@ CLAIMS: tuple[Claim, ...] = (
                 ),
             ),
         ),
+        kill_condition=(
+            "falsified if python3 residual_dual_specialize.py --emit-split "
+            "--dynamic fallback_charge: exit code is not 0, the command cannot "
+            "run; or python3 residual_dual_specialize.py --verify SPLIT.json: "
+            "exit code is not 0, the command cannot run, stdout lacks any of the "
+            "2 expected marker(s); otherwise not-yet-falsified"
+        ),
     ),
     Claim(
         "C11",
         "pack_side/ris13_residuals.md",
         "RIS-13 residual statements; numerical values author-reported and unconfirmed.",
         COMMENTARY,
+        kill_condition=(
+            "manual falsification only (no executable check): falsified if a "
+            "rerun of the RIS-13 statements gives values other than the "
+            "author-reported ones; the audit does not run it"
+        ),
     ),
     Claim(
         "C12",
         "pack_side/address_first_companion_records.md",
         "Address-first and Self-Return companion records; nothing rerun, rebuilt or measured.",
         COMMENTARY,
+        kill_condition=(
+            "manual falsification only (no executable check): falsified if the "
+            "companion records, rebuilt or measured, differ from what the note "
+            "records; the audit does not run it"
+        ),
     ),
     Claim(
         "C13",
         "pack_side/language_companion_references.md",
         "Language companion references; nothing rerun.",
         COMMENTARY,
+        kill_condition=(
+            "manual falsification only (no executable check): falsified if the "
+            "cited language papers do not say what the note reports; the audit "
+            "does not run it"
+        ),
     ),
     Claim(
         "C14",
         "pack_side/lean_derivation_scope_note.md",
         "Lean derivation scope note; values as reported by an audit of the pin, not re-run for the note.",
         COMMENTARY,
+        kill_condition=(
+            "manual falsification only (no executable check): falsified if a Lean "
+            "build at the pin gives results other than the reported ones; the "
+            "audit does not run it"
+        ),
     ),
     Claim(
         "C15",
         "pack_side/second_checker_note.md",
         "Second checker note; command, exit status and negative corpus as documented by the tool.",
         COMMENTARY,
+        kill_condition=(
+            "manual falsification only (no executable check): falsified if the "
+            "documented command, exit status or negative corpus differs when "
+            "rerun; the audit does not run it"
+        ),
     ),
     Claim(
         "C16",
         "pack_side/spookyprimes_lean_skeleton.md",
         "SpookyPrimes Lean skeleton note; numerical results reported by the repository.",
         COMMENTARY,
+        kill_condition=(
+            "manual falsification only (no executable check): falsified if the "
+            "repository's numerical results differ when recomputed; the audit "
+            "does not run it"
+        ),
     ),
     Claim(
         "C17",
         "pack_side/closed_structure_shared_residual.md",
         "Closed-structure shared residual; named adjacency only.",
         COMMENTARY,
+        kill_condition=(
+            "manual falsification only (no executable check): falsified if the "
+            "named adjacency does not hold as the note states it; the audit does "
+            "not run it"
+        ),
     ),
     Claim(
         "C18",
         "pack_side/mnet_residual_note.md",
         "Mnet residual note; invariant suite read as a standalone record.",
         COMMENTARY,
+        kill_condition=(
+            "manual falsification only (no executable check): falsified if the "
+            "invariant suite, read as a standalone record, differs from the note; "
+            "the audit does not run it"
+        ),
     ),
     Claim(
         "C19",
         "pack_side/residual_packing_note.md",
         "Residual-control packing definition note.",
         COMMENTARY,
+        kill_condition=(
+            "manual falsification only (no executable check): falsified if the "
+            "residual-control packing definition differs from the note; the audit "
+            "does not run it"
+        ),
     ),
     Claim(
         "C20",
@@ -468,6 +578,11 @@ CLAIMS: tuple[Claim, ...] = (
                     "derivation sha256: 71ec6117d24e88e1b4487829321b4814eb93e97bc6e978a5d808dcd4fcc385d3",
                 ),
             ),
+        ),
+        kill_condition=(
+            "falsified if python3 verify_split_record.py --receipts: exit code is "
+            "not 0, the command cannot run, stdout lacks any of the 5 expected "
+            "marker(s); otherwise not-yet-falsified"
         ),
     ),
     Claim(
@@ -493,6 +608,13 @@ CLAIMS: tuple[Claim, ...] = (
                 ),
             ),
         ),
+        kill_condition=(
+            "falsified if python3 residual_dual_specialize.py --emit-split: exit "
+            "code is not 0, the command cannot run; or python3 "
+            "verify_split_record.py --record SPLIT.json: exit code is not 1, the "
+            "command cannot run, stdout lacks any of the 4 expected marker(s); "
+            "otherwise not-yet-falsified"
+        ),
     ),
 )
 
@@ -508,6 +630,8 @@ def check_registry(claims: Sequence[Claim], repo: Path = REPO) -> None:
             raise AuditError(f"{c.claim_id}: executable claim without a command. No partial result.")
         if c.kind == COMMENTARY and (c.steps or c.file_checks):
             raise AuditError(f"{c.claim_id}: commentary-only claim carries a command. No partial result.")
+        if not isinstance(c.kill_condition, str) or c.kill_condition.strip() == "":
+            raise AuditError(f"{c.claim_id}: kill_condition must be a non-empty string. No partial result.")
         if not isinstance(c.human_reviewed, bool):
             raise AuditError(f"{c.claim_id}: human_reviewed must be yes or no. No partial result.")
         if not (repo / c.source).is_file():
@@ -581,9 +705,11 @@ def _check_claim(c: Claim, repo: Path) -> dict[str, Any]:
         "kind": c.kind,
         "command": c.command(),
         "human_reviewed": c.human_reviewed_text(),
+        "kill_condition": c.kill_condition,
     }
     if c.kind == COMMENTARY:
         row["status"] = SKIPPED
+        row["kill_status"] = NOT_CHECKED
         row["problems"] = []
         return row
     problems: list[str] = []
@@ -600,6 +726,7 @@ def _check_claim(c: Claim, repo: Path) -> dict[str, Any]:
             problems.append(f"{rel}: sha256 {got} differs from expected")
         files.append({"path": rel, "sha256": got})
     row["status"] = PASSED if not problems else FAILED
+    row["kill_status"] = NOT_YET_FALSIFIED if not problems else FALSIFIED
     row["runs"] = runs
     if files:
         row["files"] = files
@@ -620,6 +747,9 @@ def audit(claims: Sequence[Claim] = CLAIMS, repo: Path = REPO) -> dict[str, Any]
         "skipped_unverified": sum(r["status"] == SKIPPED for r in rows),
         "human_reviewed_yes": sum(c.human_reviewed is True for c in claims),
         "human_reviewed_no": sum(c.human_reviewed is False for c in claims),
+        "not_yet_falsified": sum(r["kill_status"] == NOT_YET_FALSIFIED for r in rows),
+        "falsified": sum(r["kill_status"] == FALSIFIED for r in rows),
+        "kill_not_checked": sum(r["kill_status"] == NOT_CHECKED for r in rows),
     }
     record = {
         "format": FORMAT,
@@ -642,6 +772,8 @@ def format_audit(record: dict[str, Any]) -> str:
         f"passed: {s['passed']}  failed: {s['failed']}  "
         f"commentary-only: {s['commentary_only']}  skipped-unverified: {s['skipped_unverified']}",
         f"human-reviewed: yes {s['human_reviewed_yes']}  no {s['human_reviewed_no']}",
+        f"kill-condition status: not-yet-falsified {s['not_yet_falsified']}  "
+        f"falsified {s['falsified']}  not-checked {s['kill_not_checked']}",
     ]
     lines.append("trusted base:")
     lines.extend(f"  - {t}" for t in record["trusted_base"])
@@ -649,7 +781,8 @@ def format_audit(record: dict[str, Any]) -> str:
     lines.extend(f"  - {t}" for t in record["known_holes"])
     for r in record["claims"]:
         lines.append(
-            f"  {r['claim_id']}  {r['status']:<18}  human-reviewed={r['human_reviewed']:<3}  {r['source']}"
+            f"  {r['claim_id']}  {r['status']:<18}  human-reviewed={r['human_reviewed']:<3}  "
+            f"kill={r['kill_status']:<17}  {r['source']}"
         )
         for p in r["problems"]:
             lines.append(f"      {p}")

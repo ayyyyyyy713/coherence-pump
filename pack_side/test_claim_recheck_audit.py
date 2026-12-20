@@ -46,7 +46,7 @@ class TestTableParity(unittest.TestCase):
         by_id = {r[0]: r for r in _table_rows()}
         for c in cra.CLAIMS:
             row = by_id[c.claim_id]
-            self.assertEqual(len(row), 7, c.claim_id)
+            self.assertEqual(len(row), 8, c.claim_id)
             self.assertEqual(row[1], Q + c.source + Q, c.claim_id)
             self.assertEqual(row[2], c.summary.replace("|", "\\|"), c.claim_id)
             self.assertEqual(row[3], c.kind, c.claim_id)
@@ -99,7 +99,8 @@ class TestLiveRun(unittest.TestCase):
         self.assertEqual(r["summary"], {
             "claims": 21, "executable_recheck": 12, "passed": 12, "failed": 0,
             "commentary_only": 9, "skipped_unverified": 9,
-            "human_reviewed_yes": 0, "human_reviewed_no": 21})
+            "human_reviewed_yes": 0, "human_reviewed_no": 21,
+            "not_yet_falsified": 12, "falsified": 0, "kill_not_checked": 9})
         self.assertEqual(r["audit_sha256"], cra.audit_digest(r))
 
     def test_repeat_runs_byte_identical(self):
@@ -245,7 +246,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
         header = [l for l in _md_text().splitlines() if l.startswith("| Claim ID |")]
         self.assertEqual(len(header), 1)
         self.assertEqual(
-            [c.strip() for c in header[0].strip().strip("|").split(" | ")][-1],
+            [c.strip() for c in header[0].strip().strip("|").split(" | ")][-2],
             "Human reviewed",
         )
 
@@ -425,6 +426,93 @@ class TestNegativeResultClaim(unittest.TestCase):
             for x in cra.CLAIMS
         )
         self.assertFalse(cra.audit(claims)["ok"])
+
+
+class TestKillConditions(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.record = cra.audit()
+
+    def test_header_has_kill_condition_column(self):
+        header = [l for l in _md_text().splitlines() if l.startswith("| Claim ID |")]
+        self.assertEqual(len(header), 1)
+        cols = [c.strip() for c in header[0].strip().strip("|").split(" | ")]
+        self.assertEqual(cols[-1], "Kill condition")
+        self.assertEqual(cols[-2], "Human reviewed")
+
+    def test_every_row_has_non_empty_kill_condition_matching_registry(self):
+        by_id = {r[0]: r for r in _table_rows()}
+        self.assertEqual(len(by_id), 21)
+        for c in cra.CLAIMS:
+            self.assertIsInstance(c.kill_condition, str, c.claim_id)
+            self.assertTrue(c.kill_condition.strip(), c.claim_id)
+            self.assertEqual(by_id[c.claim_id][7], c.kill_condition, c.claim_id)
+
+    def test_executable_rows_state_concrete_conditions(self):
+        for c in cra.CLAIMS:
+            if c.kind == cra.EXECUTABLE:
+                self.assertTrue(c.kill_condition.startswith("falsified if "), c.claim_id)
+                self.assertIn("exit code is not", c.kill_condition, c.claim_id)
+                self.assertTrue(c.kill_condition.endswith("otherwise not-yet-falsified"), c.claim_id)
+                for s in c.steps:
+                    self.assertIn(s.display(), c.kill_condition, c.claim_id)
+            else:
+                self.assertTrue(
+                    c.kill_condition.startswith("manual falsification only (no executable check):"),
+                    c.claim_id,
+                )
+
+    def test_missing_or_blank_kill_condition_fails_closed(self):
+        for bad in ("", "   ", None, 3):
+            with self.assertRaises(cra.AuditError):
+                cra.audit(_replace("C01", kill_condition=bad))
+            with self.assertRaises(cra.AuditError):
+                cra.audit(_replace("C11", kill_condition=bad))
+
+    def test_json_exposes_kill_condition_and_status(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cra.main(["--json"]), 0)
+        rec = json.loads(out.getvalue())
+        by_id = {c.claim_id: c for c in cra.CLAIMS}
+        self.assertEqual(len(rec["claims"]), 21)
+        for row in rec["claims"]:
+            self.assertEqual(row["kill_condition"], by_id[row["claim_id"]].kill_condition)
+            if row["kind"] == cra.COMMENTARY:
+                self.assertEqual(row["kill_status"], "not-checked")
+            else:
+                self.assertEqual(row["kill_status"], "not-yet-falsified")
+        self.assertEqual(rec["summary"]["not_yet_falsified"], 12)
+        self.assertEqual(rec["summary"]["falsified"], 0)
+        self.assertEqual(rec["summary"]["kill_not_checked"], 9)
+        self.assertEqual(rec["summary"]["human_reviewed_yes"], 0)
+        self.assertEqual(rec["summary"]["human_reviewed_no"], 21)
+
+    def test_failed_row_is_falsified(self):
+        step = dataclasses.replace(_claim("C01").steps[0], exit_code=3)
+        rec = cra.audit(_replace("C01", steps=(step,)))
+        row = next(r for r in rec["claims"] if r["claim_id"] == "C01")
+        self.assertEqual(row["kill_status"], "falsified")
+        self.assertEqual(rec["summary"]["falsified"], 1)
+        self.assertEqual(rec["summary"]["not_yet_falsified"], 11)
+
+    def test_audit_sha256_changes_if_kill_condition_changes(self):
+        base = cra.audit()["audit_sha256"]
+        c = _claim("C03")
+        changed = cra.audit(_replace("C03", kill_condition=c.kill_condition + " "))
+        self.assertNotEqual(changed["audit_sha256"], base)
+        changed2 = cra.audit(_replace("C12", kill_condition="manual falsification only (no executable check): other"))
+        self.assertNotEqual(changed2["audit_sha256"], base)
+        self.assertEqual(cra.audit()["audit_sha256"], base)
+
+    def test_cli_text_reports_kill_status(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cra.main([]), 0)
+        text = out.getvalue()
+        self.assertIn("kill-condition status: not-yet-falsified 12  falsified 0  not-checked 9", text)
+        self.assertIn("kill=not-yet-falsified", text)
+        self.assertIn("kill=not-checked", text)
 
 
 if __name__ == "__main__":
