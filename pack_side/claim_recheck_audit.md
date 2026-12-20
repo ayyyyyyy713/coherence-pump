@@ -1,6 +1,6 @@
 # Claim-to-recheck-command audit (pack-side only)
 
-Pack-side audit table and runner: `pack_side/claim_recheck_audit.md` (this table), `pack_side/claim_recheck_audit.py` (the runner, holding the same claim registry), and tests in `pack_side/test_claim_recheck_audit.py`. It is a utility, not a neighbor.
+Pack-side audit table and runner: `pack_side/claim_recheck_audit.md` (this table), `pack_side/claim_recheck_audit.py` (the runner, holding the same claim registry), the statement-vs-source-note check in `pack_side/statement_anchor_check.py` with tests in `pack_side/test_statement_anchor_check.py`, and tests in `pack_side/test_claim_recheck_audit.py`. It is a utility, not a neighbor.
 
 **Boundary.** The format label `pack-side.claim-recheck-audit.v0` names this module's output only. It is not a schema; schema remains `mbcad.receipt.v0`. Rechecking checks internal consistency and anchored digests against the live repository only. It does not rerun the harness and does not check anything outside the repository. A `commentary-only` row is reported as `skipped-unverified` and is never counted as passed.
 
@@ -36,6 +36,47 @@ Claim kinds: `executable-recheck` (a command in this repository reproduces the s
 
 **Runner.** `python3 claim_recheck_audit.py` reruns each `executable-recheck` claim, checks the exit code and every marker, checks file digests, marks each `commentary-only` row `skipped-unverified`, and prints the human-reviewed counts, the trusted base, the known holes, and one line per claim with its human-reviewed value. `--json` prints the audit record: format label, `ok`, summary counts (including `human_reviewed_yes`, `human_reviewed_no`, `not_yet_falsified`, `falsified` and `kill_not_checked`), `trusted_base`, `known_holes`, per-claim results (status, commands, exit codes, stdout digests, problems, `kill_condition`, `kill_status`, and `human_reviewed` as `yes` or `no`), and `audit_sha256` over the canonical JSON of the record without that field. Before it is hashed, each stdout has the repository root replaced by `<repo>` and the numbers on a `solver_ms` line (wall-clock timings) replaced by `<timing>`, so the record depends on neither the checkout location nor wall-clock time, and repeat runs are byte-identical. Exit 0 when every executable-recheck claim passes, 1 otherwise. An unknown claim kind, a duplicate claim ID, a missing source file, or a `human_reviewed` value that is not a yes/no bool fails closed with exit 1.
 
+## Statement-vs-implementation separation check
+
+Each claim summary is a statement about its source note. `pack_side/statement_anchor_check.py` keeps that statement anchored mechanically to the note, so a change to a source note, or a mismatch between a claim summary and its source note, fails closed. For every claim C01-C21 it holds the statement anchors of the claim summary (the counts, ratios, digest prefixes, exit codes, and key identifiers the summary states, written as they appear in the source note) and the sha256 of the source note as recorded when the claim was written. The registry is separate from the claim registry in `pack_side/claim_recheck_audit.py`, so the anchors and recorded hashes can be read and compared on their own; the table below repeats it, and a test checks that the two agree.
+
+For each claim the check reads, and writes nothing:
+
+1. the source note exists and can be read;
+2. the source note's sha256 equals the recorded sha256; a changed note is drift;
+3. every listed statement anchor occurs in the source note;
+4. every anchor-like token of the claim summary (a 12-hex digest prefix, a ratio such as 41/97, a number of three or more digits, `closed=False`, `period=None`) is covered by a listed anchor, so an anchor added to or changed in a summary cannot go unchecked.
+
+Matching ignores backticks and treats `a / b` and `a/b` as the same ratio. Each audit row carries a `statement` block with `status` (`anchored` or `drift`), the recorded and current source-note sha256, the listed anchors, and the problems found. A row with statement drift is `failed` and its kill status is `falsified`, including a `commentary-only` row, which is then no longer `skipped-unverified`. The audit summary and text output count `statement_anchored` and `statement_drift`. A statement registry that does not match the claim registry (a missing or extra claim, a duplicate ID, a source differing from the claim's source, a recorded sha256 that is not 64 hex digits, or empty anchors) fails closed with exit 1.
+
+Nothing is repaired. A drifted row stays drifted until the source note and the recorded statement are reconciled by hand and the recorded sha256 is updated deliberately; the check never rewrites a note, a summary, or a recorded hash. Anchoring a statement to its source note checks that the text agrees and has not changed. It does not rerun anything and does not review the statement, and it does not change `human_reviewed` (0/21). Anchor matching is substring matching, so an anchor that still occurs elsewhere in a changed note can remain found; any change to the note is still reported through the recorded sha256.
+
+| Claim | Source note | Recorded source-note sha256 | Statement anchors as they appear in the source note |
+|---|---|---|---|
+| `C01` | `pack_side/residual_dual_order_note.md` | `cbf6aea27af9d972b7101c5f5c630005be280bf5f2a3c82364368385e8d7c657` | `(3,2,1)`; `\| 3 \| 1 \|`; `\| 3 \| 4 \|`; `\| 0 \| 162 \|`; `\| 0 \| 5 \|`; `\| 5 \| 1 \|`; `closed=False`; `period=None` |
+| `C02` | `pack_side/residual_ledger_note.md` | `4b302f2d36e7d75cfc2e1318d86cf1c44221ac96f2ca11c151414a99839cda34` | `harness/136/ledger.csv`; `97 rows`; `97/97`; `executable-slice`; `72 of 97`; `102030113`; `241658968`; `polynomial/pre-branch 25`; `exponential-fallback 72`; `det_binary 13`; `det_resolution 12` |
+| `C03` | `pack_side/residual_dual_specialize_note.md` | `be6ff683a6158a2701a62d299c7450f76581310c115957c563965274135ce628` | `136 ledger`; `ledger_136_rules(100000)`; `41 / 97`; `56`; `shadowed: close-resolution-detector, close-binary-detector`; `unmatched: hold-oracle-disagreement, hold-status-not-ok, close-local-detector`; `preperiod 1, period 1` |
+| `C04` | `pack_side/residual_dual_specialize_note.md` | `be6ff683a6158a2701a62d299c7450f76581310c115957c563965274135ce628` | `136 ledger`; `fallback_charge`; `0 / 97`; `close-pre-branch-exit 25`; `close-charge-within-bound 72`; `preperiod 0, period 1` |
+| `C05` | `pack_side/residual_dual_specialize_note.md` | `be6ff683a6158a2701a62d299c7450f76581310c115957c563965274135ce628` | `six receipts`; `6 / 6`; `close-native-event-record`; `Qstar`; `center` |
+| `C06` | `pack_side/residual_dual_specialize_note.md` | `be6ff683a6158a2701a62d299c7450f76581310c115957c563965274135ce628` | `thesis`; `0 / 6`; `close-deferred-holonomy-withheld 3`; `close-live-empty-sink 3` |
+| `C07` | `pack_side/residual_dual_specialize_note.md` | `be6ff683a6158a2701a62d299c7450f76581310c115957c563965274135ce628` | `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e`; `seven checks` |
+| `C08` | `pack_side/residual_dual_specialize_note.md` | `be6ff683a6158a2701a62d299c7450f76581310c115957c563965274135ce628` | `6a2075af8fd4` |
+| `C09` | `pack_side/residual_dual_specialize_note.md` | `be6ff683a6158a2701a62d299c7450f76581310c115957c563965274135ce628` | `136 ledger`; `0087f84d3859`; `077ab07ebdf9`; `b4dc1c7b1154` |
+| `C10` | `pack_side/residual_dual_specialize_note.md` | `be6ff683a6158a2701a62d299c7450f76581310c115957c563965274135ce628` | `136 ledger`; `caf7688ae1f3` |
+| `C11` | `pack_side/ris13_residuals.md` | `690d5cfdd663c67aafd08e5c31aaaf6873ccc9006f519f9d1c7bf738c82d2ffd` | `RIS-13`; `commentary only` |
+| `C12` | `pack_side/address_first_companion_records.md` | `5e3f4e858e6453c2732cc9ef37710dfb9ce6c9570293c438a3708e9cc60f6c01` | `Address-first`; `Self-Return`; `Nothing here was rerun, rebuilt, or measured` |
+| `C13` | `pack_side/language_companion_references.md` | `576ea50f0817849af1409f94e34d6d888f87ba91ee1e98477913c069a502b755` | `commentary only`; `Nothing here was rerun` |
+| `C14` | `pack_side/lean_derivation_scope_note.md` | `7d334e3dad8f1dc89897c8366a3666f91c24a77c08b47d953897860e90dcfcc9` | `as reported by`; `not re-run for this note` |
+| `C15` | `pack_side/second_checker_note.md` | `1c9ac8396cf605a21a37213bbe17f84307efae1a82a4212e8c197ecdc68ea782` | `Second checker note`; `exit status`; `Negative corpus` |
+| `C16` | `pack_side/spookyprimes_lean_skeleton.md` | `b55ac4322787e0db1e598a3c0242c6a86bbd70df5eb2c30120a11728505a0624` | `SpookyPrimes`; `reports numerical` |
+| `C17` | `pack_side/closed_structure_shared_residual.md` | `1b071723b063c0e0bc4ede115bb6d29f4f3f45847febc1c39f65085132ae611a` | `Closed-structure shared residual`; `Named adjacency only` |
+| `C18` | `pack_side/mnet_residual_note.md` | `3ba4ba7dd16cd7884f6e27fcba6fbf00dd40b58b0a0bb991cc920f7092469de7` | `Mnet residual note`; `standalone invariant record` |
+| `C19` | `pack_side/residual_packing_note.md` | `aa3531abce99621b670519532d09cd912648dd370ffd6fde02ad85c9bd1b3108` | `Residual-control packing` |
+| `C20` | `pack_side/quiet_center_log.md` | `bf2e824c21a3219b7b9a5abe35c47b65ef9e3bd7ad38960da83745497802f3a7` | `verify_split_record.py`; `residual_dual_specialize.py`; `six recorded receipts`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e` |
+| `C21` | `pack_side/checked_negative_results.md` | `1c8d35bf113087361f1635015d278f4a6bd40b80bb01e95c17ac4b7246802c0d` | `N01`; `136 ledger`; `0087f84d3859`; `077ab07ebdf9`; `b4dc1c7b1154`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e`; `anchor: FAILED`; `verify_split_record.py`; `exit 1` |
+
+**Statement check.** From `pack_side/`, run `python3 statement_anchor_check.py` and `python3 statement_anchor_check.py --json`. The format label `pack-side.statement-anchor-check.v0` names the check's output only; it is not a schema. Exit 0 when every claim's statement is anchored, 1 otherwise.
+
 ## Trusted base and known holes
 
 The audit record (`pack-side.claim-recheck-audit.v0`, a format label only, not a schema) carries the same two lists in its `trusted_base` and `known_holes` fields.
@@ -54,8 +95,9 @@ The audit record (`pack-side.claim-recheck-audit.v0`, a format label only, not a
 - no harness/ or Lean 4 rerun
 - no outside-repository or network check of the author-reported commentary-only notes (C11-C19)
 - no trust anchor outside this repository: the anchor check ties a split record to pack_side/quiet_center_log.md, a file in the same repository and git history
+- statement anchors are recorded by hand in pack_side/statement_anchor_check.py; the check ties each summary to the text and sha256 of its source note in the same repository and git history, not to anything outside it
 - internal consistency only; the audit is not a certification
 
-**Re-check.** From `pack_side/`, run `python3 claim_recheck_audit.py` and `python3 claim_recheck_audit.py --json`, and `python -m unittest test_claim_recheck_audit`.
+**Re-check.** From `pack_side/`, run `python3 claim_recheck_audit.py` and `python3 claim_recheck_audit.py --json`, `python3 statement_anchor_check.py`, `python3 statement_anchor_check.py --json`, `python -m unittest test_claim_recheck_audit`, and `python -m unittest test_statement_anchor_check`.
 
 **Status.** Pack-side utility and commentary. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.

@@ -90,6 +90,7 @@ KNOWN_HOLES: tuple[str, ...] = (
     "no trust anchor outside this repository: the anchor check ties a split "
     "record to pack_side/quiet_center_log.md, a file in the same repository "
     "and git history",
+    "statement anchors are recorded by hand in pack_side/statement_anchor_check.py; the check ties each summary to the text and sha256 of its source note in the same repository and git history, not to anything outside it",
     "internal consistency only; the audit is not a certification",
 )
 
@@ -734,10 +735,43 @@ def _check_claim(c: Claim, repo: Path) -> dict[str, Any]:
     return row
 
 
-def audit(claims: Sequence[Claim] = CLAIMS, repo: Path = REPO) -> dict[str, Any]:
-    """Run every claim and return the audit record (including audit_sha256)."""
+def audit(
+    claims: Sequence[Claim] = CLAIMS,
+    repo: Path = REPO,
+    statements: Sequence[Any] | None = None,
+) -> dict[str, Any]:
+    """Run every claim and return the audit record (including audit_sha256).
+
+    Each row also carries the statement-vs-source-note check from
+    statement_anchor_check: the recorded and current source-note sha256, the
+    listed statement anchors, and statement_status "anchored" or "drift".
+    A drift (missing note, changed note, missing or uncovered anchor) makes
+    the row failed, including a commentary-only row, which is then no longer
+    skipped-unverified. Nothing is repaired.
+    """
     check_registry(claims, repo)
+    import statement_anchor_check as sac
+
+    if statements is None:
+        statements = sac.STATEMENTS
+    try:
+        statement_rows = {r["claim_id"]: r for r in sac.check_all(claims, statements, repo)}
+    except sac.StatementError as exc:
+        raise AuditError(str(exc))
     rows = [_check_claim(c, repo) for c in claims]
+    for row in rows:
+        st = statement_rows[row["claim_id"]]
+        row["statement"] = {
+            "status": st["statement_status"],
+            "recorded_source_sha256": st["recorded_source_sha256"],
+            "source_sha256": st["source_sha256"],
+            "anchors": st["anchors"],
+            "problems": st["problems"],
+        }
+        if st["statement_status"] != "anchored":
+            row["status"] = FAILED
+            row["kill_status"] = FALSIFIED
+            row["problems"] = list(row["problems"]) + ["statement: " + p for p in st["problems"]]
     summary = {
         "claims": len(rows),
         "executable_recheck": sum(r["kind"] == EXECUTABLE for r in rows),
@@ -750,6 +784,8 @@ def audit(claims: Sequence[Claim] = CLAIMS, repo: Path = REPO) -> dict[str, Any]
         "not_yet_falsified": sum(r["kill_status"] == NOT_YET_FALSIFIED for r in rows),
         "falsified": sum(r["kill_status"] == FALSIFIED for r in rows),
         "kill_not_checked": sum(r["kill_status"] == NOT_CHECKED for r in rows),
+        "statement_anchored": sum(r["statement"]["status"] == "anchored" for r in rows),
+        "statement_drift": sum(r["statement"]["status"] == "drift" for r in rows),
     }
     record = {
         "format": FORMAT,
@@ -774,6 +810,7 @@ def format_audit(record: dict[str, Any]) -> str:
         f"human-reviewed: yes {s['human_reviewed_yes']}  no {s['human_reviewed_no']}",
         f"kill-condition status: not-yet-falsified {s['not_yet_falsified']}  "
         f"falsified {s['falsified']}  not-checked {s['kill_not_checked']}",
+        f"statement anchors: anchored {s['statement_anchored']}  drift {s['statement_drift']}",
     ]
     lines.append("trusted base:")
     lines.extend(f"  - {t}" for t in record["trusted_base"])
@@ -782,7 +819,7 @@ def format_audit(record: dict[str, Any]) -> str:
     for r in record["claims"]:
         lines.append(
             f"  {r['claim_id']}  {r['status']:<18}  human-reviewed={r['human_reviewed']:<3}  "
-            f"kill={r['kill_status']:<17}  {r['source']}"
+            f"kill={r['kill_status']:<17}  statement={r['statement']['status']:<8}  {r['source']}"
         )
         for p in r["problems"]:
             lines.append(f"      {p}")
@@ -798,7 +835,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
     try:
         record = audit()
-    except AuditError as exc:
+    except (AuditError, ImportError) as exc:
         print(f"claim_recheck_audit: {exc}", file=sys.stderr)
         return 1
     if args.json:

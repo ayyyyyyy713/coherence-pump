@@ -100,7 +100,8 @@ class TestLiveRun(unittest.TestCase):
             "claims": 21, "executable_recheck": 12, "passed": 12, "failed": 0,
             "commentary_only": 9, "skipped_unverified": 9,
             "human_reviewed_yes": 0, "human_reviewed_no": 21,
-            "not_yet_falsified": 12, "falsified": 0, "kill_not_checked": 9})
+            "not_yet_falsified": 12, "falsified": 0, "kill_not_checked": 9,
+            "statement_anchored": 21, "statement_drift": 0})
         self.assertEqual(r["audit_sha256"], cra.audit_digest(r))
 
     def test_repeat_runs_byte_identical(self):
