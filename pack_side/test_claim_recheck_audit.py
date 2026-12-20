@@ -40,7 +40,7 @@ class TestTableParity(unittest.TestCase):
         self.assertEqual(len(reg), len(set(reg)))
         self.assertEqual(len(tab), len(set(tab)))
         self.assertEqual(sorted(reg), sorted(tab))
-        self.assertEqual(len(reg), 20)
+        self.assertEqual(len(reg), 21)
 
     def test_rows_match_registry(self):
         by_id = {r[0]: r for r in _table_rows()}
@@ -97,9 +97,9 @@ class TestLiveRun(unittest.TestCase):
         self.assertTrue(r["ok"])
         self.assertEqual(r["format"], cra.FORMAT)
         self.assertEqual(r["summary"], {
-            "claims": 20, "executable_recheck": 11, "passed": 11, "failed": 0,
+            "claims": 21, "executable_recheck": 12, "passed": 12, "failed": 0,
             "commentary_only": 9, "skipped_unverified": 9,
-            "human_reviewed_yes": 0, "human_reviewed_no": 20})
+            "human_reviewed_yes": 0, "human_reviewed_no": 21})
         self.assertEqual(r["audit_sha256"], cra.audit_digest(r))
 
     def test_repeat_runs_byte_identical(self):
@@ -279,7 +279,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
         self.assertEqual(diffs, ["C01"])
         rec = cra.audit(changed)
         self.assertEqual(rec["summary"]["human_reviewed_yes"], 1)
-        self.assertEqual(rec["summary"]["human_reviewed_no"], 19)
+        self.assertEqual(rec["summary"]["human_reviewed_no"], 20)
         row = next(r for r in rec["claims"] if r["claim_id"] == "C01")
         self.assertEqual(row["human_reviewed"], "yes")
 
@@ -290,7 +290,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
 
     def test_record_human_reviewed_values_and_counts(self):
         r = self.record
-        self.assertEqual(len(r["claims"]), 20)
+        self.assertEqual(len(r["claims"]), 21)
         for row in r["claims"]:
             self.assertIn(row["human_reviewed"], ("yes", "no"))
         self.assertEqual(
@@ -301,7 +301,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
             r["summary"]["human_reviewed_no"],
             sum(row["human_reviewed"] == "no" for row in r["claims"]),
         )
-        self.assertEqual(r["summary"]["human_reviewed_yes"] + r["summary"]["human_reviewed_no"], 20)
+        self.assertEqual(r["summary"]["human_reviewed_yes"] + r["summary"]["human_reviewed_no"], 21)
         self.assertEqual(r["summary"]["human_reviewed_yes"], 0)
 
     def test_trusted_base_and_known_holes_present(self):
@@ -340,7 +340,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(cra.main([]), 0)
         text = out.getvalue()
-        self.assertIn("human-reviewed: yes 0  no 20", text)
+        self.assertIn("human-reviewed: yes 0  no 21", text)
         self.assertIn("trusted base:", text)
         self.assertIn("known holes:", text)
         self.assertIn("human-reviewed=no", text)
@@ -404,6 +404,27 @@ class TestSeparateVerifierClaim(unittest.TestCase):
         self.assertNotIn(
             "no second, separate evaluator: split-record verification replays", joined
         )
+
+
+class TestNegativeResultClaim(unittest.TestCase):
+    def test_c21_reruns_negative_result_n01(self):
+        c = next(c for c in cra.CLAIMS if c.claim_id == "C21")
+        self.assertEqual(c.kind, cra.EXECUTABLE)
+        self.assertEqual(c.source, "pack_side/checked_negative_results.md")
+        self.assertIs(c.human_reviewed, False)
+        self.assertEqual(c.steps[1].exit_code, 1)
+        row = next(r for r in cra.audit()["claims"] if r["claim_id"] == "C21")
+        self.assertEqual(row["status"], cra.PASSED)
+        self.assertEqual([x["exit_code"] for x in row["runs"]], [0, 1])
+
+    def test_c21_fails_if_anchor_unexpectedly_passes(self):
+        c = next(c for c in cra.CLAIMS if c.claim_id == "C21")
+        wrong = dataclasses.replace(c.steps[1], exit_code=0)
+        claims = tuple(
+            dataclasses.replace(x, steps=(x.steps[0], wrong)) if x.claim_id == "C21" else x
+            for x in cra.CLAIMS
+        )
+        self.assertFalse(cra.audit(claims)["ok"])
 
 
 if __name__ == "__main__":

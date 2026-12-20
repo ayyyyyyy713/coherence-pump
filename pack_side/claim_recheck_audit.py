@@ -470,6 +470,30 @@ CLAIMS: tuple[Claim, ...] = (
             ),
         ),
     ),
+    Claim(
+        "C21",
+        "pack_side/checked_negative_results.md",
+        "Checked negative result N01: the split record of the 136 ledger "
+        "passes the separate verifier's internal checks but does not match "
+        "the digests anchored in quiet_center_log.md (spec sha256 "
+        "0087f84d3859, input sha256 077ab07ebdf9, derivation sha256 "
+        "b4dc1c7b1154 against anchored 8ba86b36b2bd, 214f241b748b, "
+        "71ec6117d24e); verify_split_record.py exits 1 with anchor: FAILED.",
+        EXECUTABLE,
+        (
+            Step(("residual_dual_specialize.py", "--emit-split"), 0),
+            Step(
+                ("verify_split_record.py", "--record", "{split}"),
+                1,
+                (
+                    "  anchor: FAILED",
+                    "spec sha256:       0087f84d38591efc5d85e0304ebc731c3cffd0e5fc465c6d0cee17d41e98208c",
+                    "input sha256:      077ab07ebdf9c4dce9d202e10b19231355bd129f96901637b65adaa53ba46ffe",
+                    "derivation sha256: b4dc1c7b11542d02f0ce8e7d53b821fb58b91052271d9a501923b2f9c9984da9",
+                ),
+            ),
+        ),
+    ),
 )
 
 
