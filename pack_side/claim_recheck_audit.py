@@ -1,0 +1,576 @@
+"""Claim-to-recheck-command audit (pack-side only).
+
+Hold a claim registry for pack_side/ that matches
+pack_side/claim_recheck_audit.md, rerun each executable-recheck claim with
+the current interpreter, check its exit code and its expected deterministic
+markers, and emit a deterministic JSON audit record.
+
+Scope
+-----
+* Pack-side utility and commentary. Standard library only. Python 3.10+.
+* No import of the kernel or the stepper. No new face. No term enters
+  \\(\\dot{E}\\). Schema remains `mbcad.receipt.v0`. The audit record carries the
+  format label `pack-side.claim-recheck-audit.v0`, which names this module's
+  output only and is not a schema.
+* Commands run with `sys.executable`, without a shell, from `pack_side/`, with
+  repo-relative paths. No network. Nothing is written inside the repository;
+  a split-record round trip uses a temporary directory outside it, removed
+  afterwards.
+* A recheck checks internal consistency of the live repository: the recorded
+  output of a pack-side utility against the anchors stated in its note. It
+  does not rerun the harness and does not check anything outside the repo.
+* `commentary-only` rows are reported as `skipped-unverified`. They are never
+  counted as passed.
+* Fail-closed: an unknown claim kind, a duplicate claim ID, or an
+  executable claim without a command raises :class:`AuditError` with no
+  partial result. Importing this module writes nothing and runs nothing.
+
+Run
+---
+`python3 claim_recheck_audit.py [--json]` (from `pack_side/`). Exit 0 when every
+executable-recheck claim passes, 1 otherwise.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Sequence
+
+FORMAT = "pack-side.claim-recheck-audit.v0"
+EXECUTABLE = "executable-recheck"
+COMMENTARY = "commentary-only"
+KINDS = (EXECUTABLE, COMMENTARY)
+COMMENTARY_COMMAND = "none \u2014 commentary only; author-reported values not rerun"
+PASSED = "passed"
+FAILED = "failed"
+SKIPPED = "skipped-unverified"
+
+PACK_SIDE = Path(__file__).resolve().parent
+REPO = PACK_SIDE.parent
+
+__all__ = [
+    "CLAIMS",
+    "COMMENTARY",
+    "COMMENTARY_COMMAND",
+    "EXECUTABLE",
+    "FORMAT",
+    "AuditError",
+    "Claim",
+    "Step",
+    "audit",
+    "audit_digest",
+    "canonical_json",
+    "check_registry",
+    "format_audit",
+    "main",
+    "normalize_stdout",
+]
+
+
+class AuditError(ValueError):
+    """Fail-closed registry error. No partial result is returned."""
+
+
+@dataclass(frozen=True)
+class Step:
+    """One command. args follow the interpreter; {split} is a temp file path.
+
+    stdout_markers must occur in stdout; stdout_sha256, when set, must equal
+    the SHA-256 of stdout; file_sha256, when set, must equal the SHA-256 of
+    the file named by {split} after the command.
+    """
+
+    args: tuple[str, ...]
+    exit_code: int = 0
+    stdout_markers: tuple[str, ...] = ()
+    stdout_sha256: str | None = None
+    file_sha256: str | None = None
+
+    def display(self) -> str:
+        return " ".join(("python3",) + self.args).replace("{split}", "SPLIT.json")
+
+
+@dataclass(frozen=True)
+class Claim:
+    claim_id: str
+    source: str
+    summary: str
+    kind: str
+    steps: tuple[Step, ...] = ()
+    file_checks: tuple[tuple[str, str], ...] = ()
+
+    def command(self) -> str:
+        if self.kind == COMMENTARY:
+            return COMMENTARY_COMMAND
+        parts = [s.display() for s in self.steps]
+        if len(parts) == 2 and "--emit-split" in self.steps[0].args:
+            return parts[0] + " > SPLIT.json, then " + parts[1]
+        return "; ".join(parts + ["sha256 of " + p for p, _ in self.file_checks])
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+CLAIMS: tuple[Claim, ...] = (
+    Claim(
+        "C01",
+        "pack_side/residual_dual_order_note.md",
+        "Five worked examples give (preperiod, period) (3, 1), (3, 4), (0, 162), "
+        "(0, 5), (5, 1); max_steps hit gives closed=False, period=None.",
+        EXECUTABLE,
+        (
+            Step(
+                ("residual_dual_order.py",),
+                0,
+                (
+                    "closed=True preperiod=3 period=1",
+                    "closed=True preperiod=3 period=4",
+                    "closed=True preperiod=0 period=162",
+                    "closed=True preperiod=0 period=5",
+                    "closed=True preperiod=5 period=1",
+                    "fail-closed demo (max_steps=2): closed=False period=None",
+                ),
+            ),
+        ),
+    ),
+    Claim(
+        "C02",
+        "pack_side/residual_ledger_note.md",
+        "The 136 ledger has 97 rows, agreement 97/97, residual_state "
+        "executable-slice, fallback charge > 0 on 72 rows, charge min 0, max "
+        "102030113, sum 241658968; paths pre-branch 25, fallback 72; detector "
+        "hits det_binary 13, det_resolution 12; status ok on 97 rows.",
+        EXECUTABLE,
+        (
+            Step(
+                ("residual_ledger.py",),
+                0,
+                (
+                    "residual_state: executable-slice",
+                    "rows: 97",
+                    "agreement: 97/97  mismatches: 0 (none)",
+                    "fallback_charge: n>0=72  min=0  max=102030113  sum=241658968",
+                    "paths: polynomial/pre-branch=25, exponential-fallback=72",
+                    "detectors: det_binary=13, det_local=0, det_pair=0, det_affine=0, det_resolution=12",
+                    "status: ok=97",
+                ),
+            ),
+        ),
+    ),
+    Claim(
+        "C03",
+        "pack_side/residual_dual_specialize_note.md",
+        "On the 136 ledger with the declared rule set and bound 100000: closed "
+        "41/97, held 0, open 56; two detector clauses shadowed, three clauses "
+        "unmatched; closure preperiod 1, period 1.",
+        EXECUTABLE,
+        (
+            Step(
+                ("residual_dual_specialize.py",),
+                0,
+                (
+                    "rows: 97  closed: 41  held: 0  open: 56",
+                    "closed by: close-pre-branch-exit=25, close-charge-within-bound=16",
+                    "input sha256:    077ab07ebdf9c4dce9d202e10b19231355bd129f96901637b65adaa53ba46ffe",
+                    "residual sha256: d63919452f2072adbb0e58a68c2fcae4cc4b883c535d910d7b15dfe4a8ce93d8",
+                    "rules sha256: 9e570901b6bd488d190870af2bcd3c2bcfd7d65bc13a6e533a5ede6cb1d2297b",
+                    "shadowed: close-resolution-detector, close-binary-detector",
+                    "unmatched: hold-oracle-disagreement, hold-status-not-ok, close-local-detector",
+                    "charge closed 760372, residual 240898596, residual share 240898596/241658968",
+                    "closure: closed=True preperiod=1 period=1 idempotent=True",
+                ),
+            ),
+        ),
+    ),
+    Claim(
+        "C04",
+        "pack_side/residual_dual_specialize_note.md",
+        "On the 136 ledger with fallback_charge dynamic: closed 0/97, open 97; "
+        "undecidable close-pre-branch-exit 25, close-charge-within-bound 72; "
+        "closure preperiod 0, period 1.",
+        EXECUTABLE,
+        (
+            Step(
+                ("residual_dual_specialize.py", "--dynamic", "fallback_charge"),
+                0,
+                (
+                    "rows: 97  closed: 0  held: 0  open: 97",
+                    "residual sha256: 5ae940daaddd9ab0df1ac62c8091e48c68ecbf7baf0f1e113845e28e81586df8",
+                    "undecidable: close-pre-branch-exit=25, close-charge-within-bound=72",
+                    "closure: closed=True preperiod=0 period=1 idempotent=True",
+                ),
+            ),
+        ),
+    ),
+    Claim(
+        "C05",
+        "pack_side/residual_dual_specialize_note.md",
+        "The recorded receipt file holds six receipts; with the declared "
+        "receipt rule set, all keys known: closed 6/6; close-native-event-record "
+        "shadowed; three clauses unmatched; Qstar and center absent.",
+        EXECUTABLE,
+        (
+            Step(
+                ("residual_dual_specialize.py", "--receipts"),
+                0,
+                (
+                    "source: receipts_v0_recorded.jsonl",
+                    "rows: 6  closed: 6  held: 0  open: 0",
+                    "closed by: close-deferred-holonomy-withheld=3, close-live-empty-sink=3",
+                    "input sha256:    214f241b748b82413e2c51ac133b527491acf0a56bc0e426d0d5009d6bc54cfd",
+                    "residual sha256: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                    "rules sha256: 45f67187aa38fadb5784786662ff636410aeb14146900629e407362050ca4093",
+                    "shadowed: close-native-event-record",
+                    "unmatched: hold-run-not-successful, close-pump-live, hold-load-above-soft-threshold",
+                    "schema keys absent on every receipt: Qstar, center",
+                ),
+            ),
+        ),
+        (
+            (
+                "pack_side/receipts_v0_recorded.jsonl",
+                "710ebd2c58e51743a79b8b17ef31aad67fe57329174bf2c89a3f378d945665e0",
+            ),
+        ),
+    ),
+    Claim(
+        "C06",
+        "pack_side/residual_dual_specialize_note.md",
+        "On the six recorded receipts with thesis dynamic: closed 0/6, open 6; "
+        "undecidable close-deferred-holonomy-withheld 3, close-live-empty-sink 3; "
+        "closure preperiod 0, period 1.",
+        EXECUTABLE,
+        (
+            Step(
+                ("residual_dual_specialize.py", "--receipts", "--dynamic", "thesis"),
+                0,
+                (
+                    "rows: 6  closed: 0  held: 0  open: 6",
+                    "residual sha256: e86c80d4e8c2fd2dada47adecfecbaa168435d61045b7b11c8e69e4d7c749177",
+                    "undecidable: close-deferred-holonomy-withheld=3, close-live-empty-sink=3",
+                    "colder-live: open; pending close-live-empty-sink; then close-native-event-record",
+                    "closure: closed=True preperiod=0 period=1 idempotent=True",
+                ),
+            ),
+        ),
+    ),
+    Claim(
+        "C07",
+        "pack_side/residual_dual_specialize_note.md",
+        "Split record of the six recorded receipts, all keys known: spec sha256 "
+        "8ba86b36b2bd, input sha256 214f241b748b, derivation sha256 71ec6117d24e; "
+        "--verify passes all seven checks.",
+        EXECUTABLE,
+        (
+            Step(
+                ("residual_dual_specialize.py", "--receipts", "--emit-split"),
+                0,
+                ('"format": "pack-side.residual-specialize-split.v0"',),
+            ),
+            Step(
+                ("residual_dual_specialize.py", "--verify", "{split}"),
+                0,
+                (
+                    "verified: True",
+                    "spec sha256:       8ba86b36b2bd9cc68ce2c5a74b02f4a222c8d2452065718f91a5b139f52b3139",
+                    "input sha256:      214f241b748b82413e2c51ac133b527491acf0a56bc0e426d0d5009d6bc54cfd",
+                    "derivation sha256: 71ec6117d24e88e1b4487829321b4814eb93e97bc6e978a5d808dcd4fcc385d3",
+                ),
+            ),
+        ),
+    ),
+    Claim(
+        "C08",
+        "pack_side/residual_dual_specialize_note.md",
+        "Split record of the six recorded receipts, thesis dynamic: derivation "
+        "sha256 6a2075af8fd4; --verify passes all seven checks.",
+        EXECUTABLE,
+        (
+            Step(
+                ("residual_dual_specialize.py", "--receipts", "--emit-split", "--dynamic", "thesis"),
+                0,
+            ),
+            Step(
+                ("residual_dual_specialize.py", "--verify", "{split}"),
+                0,
+                (
+                    "verified: True",
+                    "spec sha256:       8ba86b36b2bd9cc68ce2c5a74b02f4a222c8d2452065718f91a5b139f52b3139",
+                    "derivation sha256: 6a2075af8fd4898fa037e7a7ac38759094d1f756d108053f6f833cfbef12872f",
+                ),
+            ),
+        ),
+    ),
+    Claim(
+        "C09",
+        "pack_side/residual_dual_specialize_note.md",
+        "Split record of the 136 ledger, all residual columns known: spec sha256 "
+        "0087f84d3859, input sha256 077ab07ebdf9, derivation sha256 b4dc1c7b1154; "
+        "--verify passes all seven checks.",
+        EXECUTABLE,
+        (
+            Step(("residual_dual_specialize.py", "--emit-split"), 0),
+            Step(
+                ("residual_dual_specialize.py", "--verify", "{split}"),
+                0,
+                (
+                    "verified: True",
+                    "spec sha256:       0087f84d38591efc5d85e0304ebc731c3cffd0e5fc465c6d0cee17d41e98208c",
+                    "input sha256:      077ab07ebdf9c4dce9d202e10b19231355bd129f96901637b65adaa53ba46ffe",
+                    "derivation sha256: b4dc1c7b11542d02f0ce8e7d53b821fb58b91052271d9a501923b2f9c9984da9",
+                ),
+            ),
+        ),
+    ),
+    Claim(
+        "C10",
+        "pack_side/residual_dual_specialize_note.md",
+        "Split record of the 136 ledger, fallback_charge dynamic: derivation "
+        "sha256 caf7688ae1f3; --verify passes all seven checks.",
+        EXECUTABLE,
+        (
+            Step(("residual_dual_specialize.py", "--emit-split", "--dynamic", "fallback_charge"), 0),
+            Step(
+                ("residual_dual_specialize.py", "--verify", "{split}"),
+                0,
+                (
+                    "verified: True",
+                    "derivation sha256: caf7688ae1f32d7c131875a21632f5b179825b27bac1f182e178b2ce190a41c0",
+                ),
+            ),
+        ),
+    ),
+    Claim(
+        "C11",
+        "pack_side/ris13_residuals.md",
+        "RIS-13 residual statements; numerical values author-reported and unconfirmed.",
+        COMMENTARY,
+    ),
+    Claim(
+        "C12",
+        "pack_side/address_first_companion_records.md",
+        "Address-first and Self-Return companion records; nothing rerun, rebuilt or measured.",
+        COMMENTARY,
+    ),
+    Claim(
+        "C13",
+        "pack_side/language_companion_references.md",
+        "Language companion references; nothing rerun.",
+        COMMENTARY,
+    ),
+    Claim(
+        "C14",
+        "pack_side/lean_derivation_scope_note.md",
+        "Lean derivation scope note; values as reported by an audit of the pin, not re-run for the note.",
+        COMMENTARY,
+    ),
+    Claim(
+        "C15",
+        "pack_side/second_checker_note.md",
+        "Second checker note; command, exit status and negative corpus as documented by the tool.",
+        COMMENTARY,
+    ),
+    Claim(
+        "C16",
+        "pack_side/spookyprimes_lean_skeleton.md",
+        "SpookyPrimes Lean skeleton note; numerical results reported by the repository.",
+        COMMENTARY,
+    ),
+    Claim(
+        "C17",
+        "pack_side/closed_structure_shared_residual.md",
+        "Closed-structure shared residual; named adjacency only.",
+        COMMENTARY,
+    ),
+    Claim(
+        "C18",
+        "pack_side/mnet_residual_note.md",
+        "Mnet residual note; invariant suite read as a standalone record.",
+        COMMENTARY,
+    ),
+    Claim(
+        "C19",
+        "pack_side/residual_packing_note.md",
+        "Residual-control packing definition note.",
+        COMMENTARY,
+    ),
+)
+
+
+def check_registry(claims: Sequence[Claim], repo: Path = REPO) -> None:
+    ids = [c.claim_id for c in claims]
+    if len(ids) != len(set(ids)):
+        raise AuditError("duplicate claim ID. No partial result.")
+    for c in claims:
+        if c.kind not in KINDS:
+            raise AuditError(f"{c.claim_id}: unknown claim kind {c.kind!r}. No partial result.")
+        if c.kind == EXECUTABLE and not c.steps and not c.file_checks:
+            raise AuditError(f"{c.claim_id}: executable claim without a command. No partial result.")
+        if c.kind == COMMENTARY and (c.steps or c.file_checks):
+            raise AuditError(f"{c.claim_id}: commentary-only claim carries a command. No partial result.")
+        if not (repo / c.source).is_file():
+            raise AuditError(f"{c.claim_id}: source file {c.source} not found. No partial result.")
+
+
+def canonical_json(obj: Any) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def audit_digest(record: dict[str, Any]) -> str:
+    body = {k: v for k, v in record.items() if k != "audit_sha256"}
+    return hashlib.sha256(canonical_json(body).encode("ascii")).hexdigest()
+
+
+def _run(args: Sequence[str], cwd: Path) -> subprocess.CompletedProcess:
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    return subprocess.run(
+        [sys.executable, *args],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+
+
+def normalize_stdout(text: str, repo: Path) -> str:
+    """Drop checkout-specific and wall-clock content before hashing stdout.
+
+    The repository root is replaced by `<repo>`, and the numbers on a
+    `solver_ms` line (wall-clock timings) are replaced by `<timing>`.
+    Marker checks read the unmodified stdout.
+    """
+    text = text.replace(str(repo.resolve()), "<repo>")
+    return re.sub(
+        r"^(solver_ms\b[^\n]*\):).*$", r"\1 <timing>", text, flags=re.MULTILINE
+    )
+
+
+def _check_step(step: Step, cwd: Path, split: Path, problems: list[str]) -> dict[str, Any]:
+    args = [a.replace("{split}", str(split)) for a in step.args]
+    try:
+        proc = _run(args, cwd)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        problems.append(f"{step.display()}: could not run ({type(exc).__name__})")
+        return {"command": step.display(), "exit_code": None}
+    if proc.returncode != step.exit_code:
+        problems.append(f"{step.display()}: exit {proc.returncode}, expected {step.exit_code}")
+    for m in step.stdout_markers:
+        if m not in proc.stdout:
+            problems.append(f"{step.display()}: missing marker {m!r}")
+    out_sha = _sha(normalize_stdout(proc.stdout, cwd.parent).encode("utf-8"))
+    if step.stdout_sha256 is not None and out_sha != step.stdout_sha256:
+        problems.append(f"{step.display()}: stdout sha256 differs")
+    if "--emit-split" in step.args:
+        split.write_text(proc.stdout, encoding="utf-8")
+    if step.file_sha256 is not None:
+        got = _sha(split.read_bytes()) if split.is_file() else None
+        if got != step.file_sha256:
+            problems.append(f"{step.display()}: split file sha256 differs")
+    return {"command": step.display(), "exit_code": proc.returncode, "stdout_sha256": out_sha}
+
+
+def _check_claim(c: Claim, repo: Path) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "claim_id": c.claim_id,
+        "source": c.source,
+        "summary": c.summary,
+        "kind": c.kind,
+        "command": c.command(),
+    }
+    if c.kind == COMMENTARY:
+        row["status"] = SKIPPED
+        row["problems"] = []
+        return row
+    problems: list[str] = []
+    runs: list[dict[str, Any]] = []
+    with tempfile.TemporaryDirectory(prefix="claim-recheck-") as tmp:
+        split = Path(tmp) / "SPLIT.json"
+        for step in c.steps:
+            runs.append(_check_step(step, repo / "pack_side", split, problems))
+    files = []
+    for rel, want in c.file_checks:
+        path = repo / rel
+        got = _sha(path.read_bytes()) if path.is_file() else None
+        if got != want:
+            problems.append(f"{rel}: sha256 {got} differs from expected")
+        files.append({"path": rel, "sha256": got})
+    row["status"] = PASSED if not problems else FAILED
+    row["runs"] = runs
+    if files:
+        row["files"] = files
+    row["problems"] = problems
+    return row
+
+
+def audit(claims: Sequence[Claim] = CLAIMS, repo: Path = REPO) -> dict[str, Any]:
+    """Run every claim and return the audit record (including audit_sha256)."""
+    check_registry(claims, repo)
+    rows = [_check_claim(c, repo) for c in claims]
+    summary = {
+        "claims": len(rows),
+        "executable_recheck": sum(r["kind"] == EXECUTABLE for r in rows),
+        "passed": sum(r["status"] == PASSED for r in rows),
+        "failed": sum(r["status"] == FAILED for r in rows),
+        "commentary_only": sum(r["kind"] == COMMENTARY for r in rows),
+        "skipped_unverified": sum(r["status"] == SKIPPED for r in rows),
+    }
+    record = {
+        "format": FORMAT,
+        "ok": summary["failed"] == 0 and summary["executable_recheck"] > 0,
+        "summary": summary,
+        "claims": rows,
+    }
+    record["audit_sha256"] = audit_digest(record)
+    return record
+
+
+def format_audit(record: dict[str, Any]) -> str:
+    s = record["summary"]
+    lines = [
+        f"claim_recheck_audit ({record['format']}; pack-side; internal consistency only)",
+        f"ok: {record['ok']}",
+        f"claims: {s['claims']}  executable-recheck: {s['executable_recheck']}  "
+        f"passed: {s['passed']}  failed: {s['failed']}  "
+        f"commentary-only: {s['commentary_only']}  skipped-unverified: {s['skipped_unverified']}",
+    ]
+    for r in record["claims"]:
+        lines.append(f"  {r['claim_id']}  {r['status']:<18}  {r['source']}")
+        for p in r["problems"]:
+            lines.append(f"      {p}")
+    lines.append(f"audit sha256: {record['audit_sha256']}")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Rerun pack_side executable-recheck claims and report the audit record."
+    )
+    parser.add_argument("--json", action="store_true", help="emit the JSON audit record")
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    try:
+        record = audit()
+    except AuditError as exc:
+        print(f"claim_recheck_audit: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        json.dump(record, sys.stdout, indent=2, sort_keys=True)
+        sys.stdout.write("\n")
+    else:
+        sys.stdout.write(format_audit(record))
+    return 0 if record["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
