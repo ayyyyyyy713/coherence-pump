@@ -20,16 +20,16 @@ HERE = Path(__file__).resolve().parent
 Q = chr(96)
 
 EXPECTED = {
-    "C01": ("self-replay", "claim-output", True, 7),
-    "C02": ("self-replay", "claim-output", True, 8),
-    "C03": ("self-replay", "claim-output", True, 10),
-    "C04": ("self-replay", "claim-output", True, 5),
-    "C05": ("self-replay", "claim-output", True, 11),
-    "C06": ("self-replay", "claim-output", True, 6),
-    "C07": ("self-replay", "claim-output", True, 7),
-    "C08": ("self-replay", "claim-output", True, 5),
-    "C09": ("self-replay", "claim-output", True, 6),
-    "C10": ("self-replay", "claim-output", True, 4),
+    "C01": ("separate-verifier", "claim-output", True, 7),
+    "C02": ("separate-verifier", "claim-output", True, 8),
+    "C03": ("separate-verifier", "claim-output", True, 10),
+    "C04": ("separate-verifier", "claim-output", True, 5),
+    "C05": ("separate-verifier", "claim-output", True, 11),
+    "C06": ("separate-verifier", "claim-output", True, 6),
+    "C07": ("separate-verifier", "claim-output", True, 7),
+    "C08": ("separate-verifier", "claim-output", True, 5),
+    "C09": ("separate-verifier", "claim-output", True, 6),
+    "C10": ("separate-verifier", "claim-output", True, 4),
     "C11": ("none", "repo-note-only", False, 0),
     "C12": ("none", "repo-note-only", False, 0),
     "C13": ("none", "repo-note-only", False, 0),
@@ -109,7 +109,7 @@ class TestLiveProfiles(unittest.TestCase):
 
     def test_summary_profile_counts(self):
         s = self.record["summary"]
-        self.assertEqual(s["checked_by"], {"self-replay": 10, "separate-verifier": 2, "none": 9})
+        self.assertEqual(s["checked_by"], {"self-replay": 0, "separate-verifier": 12, "none": 9})
         self.assertEqual(s["reaches"], {"claim-output": 10, "source-note": 2, "repo-note-only": 9})
         self.assertEqual(s["executable_non_empty"], 12)
         self.assertEqual(s["executable_empty"], 0)
@@ -237,7 +237,7 @@ class TestProfileTableParity(unittest.TestCase):
 
     def test_table_detects_mismatch(self):
         rows = {r[0]: r for r in _profile_table_rows()}
-        self.assertNotEqual(rows[Q + "C01" + Q][1], Q + "separate-verifier" + Q)
+        self.assertNotEqual(rows[Q + "C01" + Q][1], Q + "self-replay" + Q)
 
 
 class TestRepeatRuns(unittest.TestCase):
@@ -250,7 +250,7 @@ class TestRepeatRuns(unittest.TestCase):
         a, b = self.run_cli(), self.run_cli()
         self.assertEqual(a.returncode, 0)
         self.assertEqual(a.stdout, b.stdout)
-        self.assertIn("verification profile: checked_by self-replay 10  separate-verifier 2  none 9", a.stdout)
+        self.assertIn("verification profile: checked_by self-replay 0  separate-verifier 12  none 9", a.stdout)
         self.assertIn("checked_by=separate-verifier  reaches=source-note", a.stdout)
 
     def test_json_repeat_identical_and_carries_profile(self):
@@ -267,7 +267,7 @@ class TestTrustedBaseNit(unittest.TestCase):
         joined = " ".join(cra.TRUSTED_BASE)
         self.assertIn("statement_anchor_check.py", joined)
         md = (HERE / "claim_recheck_audit.md").read_text(encoding="utf-8")
-        self.assertIn("verify_split_record.py, statement_anchor_check.py, and claim_recheck_audit.py", md)
+        self.assertIn("verify_split_record.py, verify_pack_computations.py, statement_anchor_check.py, and claim_recheck_audit.py", md)
 
 
 if __name__ == "__main__":

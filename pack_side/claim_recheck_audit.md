@@ -72,7 +72,7 @@ Nothing is repaired. A drifted row stays drifted until the source note and the r
 | `C17` | `pack_side/closed_structure_shared_residual.md` | `1b071723b063c0e0bc4ede115bb6d29f4f3f45847febc1c39f65085132ae611a` | `Closed-structure shared residual`; `Named adjacency only` |
 | `C18` | `pack_side/mnet_residual_note.md` | `3ba4ba7dd16cd7884f6e27fcba6fbf00dd40b58b0a0bb991cc920f7092469de7` | `Mnet residual note`; `standalone invariant record` |
 | `C19` | `pack_side/residual_packing_note.md` | `aa3531abce99621b670519532d09cd912648dd370ffd6fde02ad85c9bd1b3108` | `Residual-control packing` |
-| `C20` | `pack_side/quiet_center_log.md` | `38c79045e2e8c6d4c0d0dfa0240408998b3d4f976715b67ab3f65e6b0a3eedf3` | `verify_split_record.py`; `residual_dual_specialize.py`; `six recorded receipts`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e` |
+| `C20` | `pack_side/quiet_center_log.md` | `9b49bc03530cfc14cde189926c364b227bbd0b87aec2d966eeb52ba552473224` | `verify_split_record.py`; `residual_dual_specialize.py`; `six recorded receipts`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e` |
 | `C21` | `pack_side/checked_negative_results.md` | `1c8d35bf113087361f1635015d278f4a6bd40b80bb01e95c17ac4b7246802c0d` | `N01`; `136 ledger`; `0087f84d3859`; `077ab07ebdf9`; `b4dc1c7b1154`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e`; `anchor: FAILED`; `verify_split_record.py`; `exit 1` |
 
 **Statement check.** From `pack_side/`, run `python3 statement_anchor_check.py` and `python3 statement_anchor_check.py --json`. The format label `pack-side.statement-anchor-check.v0` names the check's output only; it is not a schema. Exit 0 when every claim's statement is anchored, 1 otherwise.
@@ -84,7 +84,7 @@ Each audit row records how it was checked and how far the check reaches, so the 
 Closed vocabulary for `checked_by`:
 
 - `self-replay`: the row reruns a `pack_side/` script through itself (the script that produced the result is the script that is rerun), with no second, separate evaluator;
-- `separate-verifier`: the row runs `pack_side/verify_split_record.py`, which shares no code with `residual_dual_specialize.py`;
+- `separate-verifier`: the row is also checked by a separate verifier that shares no code with the target script: `pack_side/verify_pack_computations.py` for C01-C10, and `pack_side/verify_split_record.py` for C20 and C21;
 - `none`: no executable recheck; the row is `commentary-only` and is never rerun.
 
 Closed vocabulary for `reaches`:
@@ -101,16 +101,16 @@ Fail closed: a claim without a profile, a profile for an unknown claim, a `check
 
 | Claim | Checked by | Reaches | Non-empty | Checks compared |
 |---|---|---|---|---|
-| `C01` | `self-replay` | `claim-output` | yes | 7 |
-| `C02` | `self-replay` | `claim-output` | yes | 8 |
-| `C03` | `self-replay` | `claim-output` | yes | 10 |
-| `C04` | `self-replay` | `claim-output` | yes | 5 |
-| `C05` | `self-replay` | `claim-output` | yes | 11 |
-| `C06` | `self-replay` | `claim-output` | yes | 6 |
-| `C07` | `self-replay` | `claim-output` | yes | 7 |
-| `C08` | `self-replay` | `claim-output` | yes | 5 |
-| `C09` | `self-replay` | `claim-output` | yes | 6 |
-| `C10` | `self-replay` | `claim-output` | yes | 4 |
+| `C01` | `separate-verifier` | `claim-output` | yes | 7 |
+| `C02` | `separate-verifier` | `claim-output` | yes | 8 |
+| `C03` | `separate-verifier` | `claim-output` | yes | 10 |
+| `C04` | `separate-verifier` | `claim-output` | yes | 5 |
+| `C05` | `separate-verifier` | `claim-output` | yes | 11 |
+| `C06` | `separate-verifier` | `claim-output` | yes | 6 |
+| `C07` | `separate-verifier` | `claim-output` | yes | 7 |
+| `C08` | `separate-verifier` | `claim-output` | yes | 5 |
+| `C09` | `separate-verifier` | `claim-output` | yes | 6 |
+| `C10` | `separate-verifier` | `claim-output` | yes | 4 |
 | `C11` | `none` | `repo-note-only` | no | 0 |
 | `C12` | `none` | `repo-note-only` | no | 0 |
 | `C13` | `none` | `repo-note-only` | no | 0 |
@@ -123,6 +123,18 @@ Fail closed: a claim without a profile, a profile for an unknown claim, a `check
 | `C20` | `separate-verifier` | `source-note` | yes | 6 |
 | `C21` | `separate-verifier` | `source-note` | yes | 6 |
 
+## Second separate verifier for the remaining single-evaluator scripts
+
+`pack_side/verify_pack_computations.py` is a standalone verifier, standard library only, that imports nothing from `residual_dual_order.py`, `residual_ledger.py`, `residual_dual_specialize.py`, `verify_split_record.py`, or `claim_recheck_audit.py` and shares no code with them; a unit test checks this on the module's syntax tree and on a fresh import. It runs each target script as a separate process and parses its stdout as text. It recomputes three groups of results:
+
+- (a) orbit closure for `residual_dual_order.py` (C01): the five worked examples and the fail-closed demo (`max_steps=2`), by Floyd's tortoise-and-hare cycle detection with step functions written separately in the verifier. The recomputed `(closed, preperiod, period)` must equal both the claim and the line printed by `residual_dual_order.py`.
+- (b) the 97-row ledger summary for `residual_ledger.py` (C02): `harness/136/ledger.csv` is read with stdlib `csv` and recounted (rows, agreement and mismatches, residual state, fallback-charge counts and sums, paths, detectors, status, per-family row counts). The recount must equal both the printed summary and the recorded ledger summary.
+- (c) specialization for `residual_dual_specialize.py` (C03-C10): the ordered first-match rule sets are held as hashed rule-set specs (ledger spec sha256 `0087f84d3859`, receipt spec sha256 `8ba86b36b2bd`) and evaluated with three-valued clause results on the ledger's residual columns and on the six recorded receipts, with and without the declared dynamic field. For the non-split outputs (C03-C06) the verifier compares counts, closed-by and held-by lists, input, residual, rules and self digests, unused, shadowed, unmatched and undecidable lists, the dual-reading charges, and the closure of repeated specialization (again by Floyd's method). For the split records (C07-C10) it compares the emitted spec and inputs with its own, recomputes the spec, input and derivation digests, and rebuilds the derivation digest independently.
+
+`python3 verify_pack_computations.py` accepts `--order`, `--ledger`, `--specialize`, or `--all` (the default), and `--json`. The format label `pack-side.verify-pack-computations.v0` names its output only; it is not a schema. Exit 0 when every selected check passes, 1 otherwise; a missing or malformed input fails closed.
+
+The claim-to-recheck audit runs this verifier for C01-C10. Each of those rows carries a `separate_verifier` block with the verifier path, `status` (`passed` or `failed`), the number of checks, and the problems found; a failed separate-verifier check makes the row `failed` and its kill status `falsified`. C01-C10 therefore have `checked_by` `separate-verifier` (checked_by separate-verifier 12, self-replay 0, none 9). Agreement between two evaluators is internal consistency; both evaluators run on the same Python standard library and host runtime.
+
 ## Trusted base and known holes
 
 The audit record (`pack-side.claim-recheck-audit.v0`, a format label only, not a schema) carries the same two lists in its `trusted_base` and `known_holes` fields.
@@ -130,20 +142,20 @@ The audit record (`pack-side.claim-recheck-audit.v0`, a format label only, not a
 **Trusted base.**
 
 - the local Python interpreter and its standard library
-- the pack_side/ scripts invoked: residual_dual_order.py, residual_dual_specialize.py, residual_ledger.py, verify_split_record.py, statement_anchor_check.py, and claim_recheck_audit.py
+- the pack_side/ scripts invoked: residual_dual_order.py, residual_dual_specialize.py, residual_ledger.py, verify_split_record.py, verify_pack_computations.py, statement_anchor_check.py, and claim_recheck_audit.py
 - the checked-in recorded receipt file pack_side/receipts_v0_recorded.jsonl, the checked-in ledger harness/136/ledger.csv read by the pack_side/ scripts, and the digests recorded in pack_side/
 - the registry and table parity tests in pack_side/test_claim_recheck_audit.py
 
 **Known holes / not covered.**
 
 - split records of format pack-side.residual-specialize-split.v0 have a separate verifier, pack_side/verify_split_record.py, that shares no code with residual_dual_specialize.py and checks the digests against prefixes recorded in pack_side/quiet_center_log.md; both still run on the same Python standard library and host runtime
-- the other pack-side scripts (residual_dual_order.py, residual_ledger.py, and residual_dual_specialize.py outside split records) are still checked by replaying them through themselves, with no second, separate evaluator
+- residual_dual_order.py, residual_ledger.py, and residual_dual_specialize.py (non-split outputs and split records) are also recomputed by a second, separate evaluator, pack_side/verify_pack_computations.py, which shares no code with them; both evaluators still run on the same Python standard library and host runtime
 - no harness/ or Lean 4 rerun
 - no outside-repository or network check of the author-reported commentary-only notes (C11-C19)
 - no trust anchor outside this repository: the anchor check ties a split record to pack_side/quiet_center_log.md, a file in the same repository and git history
 - statement anchors are recorded by hand in pack_side/statement_anchor_check.py; the check ties each summary to the text and sha256 of its source note in the same repository and git history, not to anything outside it
 - internal consistency only; the audit is not a certification
 
-**Re-check.** From `pack_side/`, run `python3 claim_recheck_audit.py` and `python3 claim_recheck_audit.py --json`, `python3 statement_anchor_check.py`, `python3 statement_anchor_check.py --json`, `python -m unittest test_claim_recheck_audit`, `python -m unittest test_statement_anchor_check`, and `python -m unittest test_verification_profile`.
+**Re-check.** From `pack_side/`, run `python3 claim_recheck_audit.py` and `python3 claim_recheck_audit.py --json`, `python3 statement_anchor_check.py`, `python3 statement_anchor_check.py --json`, `python3 verify_pack_computations.py --all`, `python3 verify_pack_computations.py --all --json`, `python -m unittest test_claim_recheck_audit`, `python -m unittest test_statement_anchor_check`, `python -m unittest test_verification_profile`, and `python -m unittest test_verify_pack_computations`.
 
 **Status.** Pack-side utility and commentary. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.

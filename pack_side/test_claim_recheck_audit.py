@@ -102,7 +102,7 @@ class TestLiveRun(unittest.TestCase):
             "human_reviewed_yes": 0, "human_reviewed_no": 21,
             "not_yet_falsified": 12, "falsified": 0, "kill_not_checked": 9,
             "statement_anchored": 21, "statement_drift": 0,
-            "checked_by": {"self-replay": 10, "separate-verifier": 2, "none": 9},
+            "checked_by": {"self-replay": 0, "separate-verifier": 12, "none": 9},
             "reaches": {"claim-output": 10, "source-note": 2, "repo-note-only": 9},
             "executable_non_empty": 12, "executable_empty": 0})
         self.assertEqual(r["audit_sha256"], cra.audit_digest(r))
@@ -326,7 +326,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
                      "receipts_v0_recorded.jsonl", "test_claim_recheck_audit.py"):
             self.assertIn(name, joined_tb)
         joined_kh = " ".join(r["known_holes"])
-        for phrase in ("no second, separate evaluator", "Lean 4", "C11-C19",
+        for phrase in ("second, separate evaluator", "Lean 4", "C11-C19",
                        "no trust anchor outside this repository", "internal consistency only"):
             self.assertIn(phrase, joined_kh)
 
@@ -405,7 +405,8 @@ class TestSeparateVerifierClaim(unittest.TestCase):
         joined = " ".join(cra.KNOWN_HOLES)
         self.assertIn("verify_split_record.py", joined)
         self.assertIn("same Python standard library and host runtime", joined)
-        self.assertIn("no second, separate evaluator", joined)
+        self.assertIn("verify_pack_computations.py", joined)
+        self.assertIn("second, separate evaluator", joined)
         self.assertNotIn(
             "no second, separate evaluator: split-record verification replays", joined
         )

@@ -67,7 +67,7 @@ HUMAN_REVIEWED_NO = "no"
 # Per-row verification profile, closed vocabularies.
 # checked_by: how the row's executable recheck is carried out.
 SELF_REPLAY = "self-replay"                # a pack_side/ script replayed through itself
-SEPARATE_VERIFIER = "separate-verifier"    # verify_split_record.py, sharing no code with the specializer
+SEPARATE_VERIFIER = "separate-verifier"    # a separate verifier sharing no code with the target script
 CHECKED_BY_NONE = "none"                   # commentary-only; never rerun
 CHECKED_BY_VALUES = (SELF_REPLAY, SEPARATE_VERIFIER, CHECKED_BY_NONE)
 # reaches: how far the row's check reaches.
@@ -77,16 +77,16 @@ REPO_NOTE_ONLY = "repo-note-only"          # only the local source note's text a
 REACHES_VALUES = (CLAIM_OUTPUT, SOURCE_NOTE, REPO_NOTE_ONLY)
 
 PROFILES: dict[str, tuple[str, str]] = {
-    "C01": (SELF_REPLAY, CLAIM_OUTPUT),
-    "C02": (SELF_REPLAY, CLAIM_OUTPUT),
-    "C03": (SELF_REPLAY, CLAIM_OUTPUT),
-    "C04": (SELF_REPLAY, CLAIM_OUTPUT),
-    "C05": (SELF_REPLAY, CLAIM_OUTPUT),
-    "C06": (SELF_REPLAY, CLAIM_OUTPUT),
-    "C07": (SELF_REPLAY, CLAIM_OUTPUT),
-    "C08": (SELF_REPLAY, CLAIM_OUTPUT),
-    "C09": (SELF_REPLAY, CLAIM_OUTPUT),
-    "C10": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C01": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C02": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C03": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C04": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C05": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C06": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C07": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C08": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C09": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C10": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C11": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
     "C12": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
     "C13": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
@@ -104,7 +104,7 @@ TRUSTED_BASE: tuple[str, ...] = (
     "the local Python interpreter and its standard library",
     "the pack_side/ scripts invoked: residual_dual_order.py, "
     "residual_dual_specialize.py, residual_ledger.py, verify_split_record.py, "
-    "statement_anchor_check.py, and claim_recheck_audit.py",
+    "verify_pack_computations.py, statement_anchor_check.py, and claim_recheck_audit.py",
     "the checked-in recorded receipt file pack_side/receipts_v0_recorded.jsonl, "
     "the checked-in ledger harness/136/ledger.csv read by the pack_side/ scripts, "
     "and the digests recorded in pack_side/",
@@ -117,9 +117,11 @@ KNOWN_HOLES: tuple[str, ...] = (
     "with residual_dual_specialize.py and checks the digests against prefixes "
     "recorded in pack_side/quiet_center_log.md; both still run on the same "
     "Python standard library and host runtime",
-    "the other pack-side scripts (residual_dual_order.py, residual_ledger.py, "
-    "and residual_dual_specialize.py outside split records) are still checked "
-    "by replaying them through themselves, with no second, separate evaluator",
+    "residual_dual_order.py, residual_ledger.py, and residual_dual_specialize.py "
+    "(non-split outputs and split records) are also recomputed by a second, "
+    "separate evaluator, pack_side/verify_pack_computations.py, which shares no "
+    "code with them; both evaluators still run on the same Python standard "
+    "library and host runtime",
     "no harness/ or Lean 4 rerun",
     "no outside-repository or network check of the author-reported "
     "commentary-only notes (C11-C19)",
@@ -837,6 +839,20 @@ def _check_claim(c: Claim, repo: Path) -> dict[str, Any]:
     return row
 
 
+SEPARATE_PACK_CLAIMS = {
+    "C01": "order",
+    "C02": "ledger",
+    "C03": "specialize",
+    "C04": "specialize",
+    "C05": "specialize",
+    "C06": "specialize",
+    "C07": "specialize",
+    "C08": "specialize",
+    "C09": "specialize",
+    "C10": "specialize",
+}
+
+
 def audit(
     claims: Sequence[Claim] = CLAIMS,
     repo: Path = REPO,
@@ -878,6 +894,36 @@ def audit(
             row["status"] = FAILED
             row["kill_status"] = FALSIFIED
             row["problems"] = list(row["problems"]) + ["statement: " + p for p in st["problems"]]
+    separate_ids = [c.claim_id for c in claims if c.claim_id in SEPARATE_PACK_CLAIMS]
+    if separate_ids:
+        import verify_pack_computations as vpc
+
+        sections = sorted({SEPARATE_PACK_CLAIMS[cid] for cid in separate_ids})
+        try:
+            pv = vpc.claim_results(
+                vpc.verify(sections, repo / "pack_side", repo / "harness" / "136" / "ledger.csv",
+                           repo / "pack_side" / "receipts_v0_recorded.jsonl")
+            )
+        except vpc.PackVerifyError as exc:
+            raise AuditError("separate verifier: %s" % exc)
+        for row in rows:
+            cid = row["claim_id"]
+            if cid not in SEPARATE_PACK_CLAIMS:
+                continue
+            res = pv.get(cid, {"ok": False, "checks": 0,
+                               "problems": ["no separate-verifier check ran for this claim"]})
+            row["separate_verifier"] = {
+                "verifier": "pack_side/verify_pack_computations.py",
+                "status": "passed" if res["ok"] else "failed",
+                "checks": res["checks"],
+                "problems": res["problems"],
+            }
+            if not res["ok"]:
+                row["status"] = FAILED
+                row["kill_status"] = FALSIFIED
+                row["problems"] = list(row["problems"]) + [
+                    "separate verifier: " + p for p in (res["problems"] or ["no check ran"])
+                ]
     for row, c in zip(rows, claims):
         checked_by, reaches = profiles[c.claim_id]
         anchors_checked = len(statement_rows[row["claim_id"]]["anchors"])

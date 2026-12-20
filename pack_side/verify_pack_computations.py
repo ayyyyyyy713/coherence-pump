@@ -1,0 +1,970 @@
+"""Second separate verifier for the remaining single-evaluator pack_side scripts
+(pack-side only).
+
+Independently recompute, with the Python standard library only, the results of
+three pack_side/ scripts and compare them with what those scripts print and
+with the anchors the claim-to-recheck audit states:
+
+* (a) orbit closure of residual_dual_order.py: the five worked examples and
+  the fail-closed demo, recomputed with Floyd's tortoise-and-hare cycle
+  detection and step functions written separately here;
+* (b) the 97-row summary of residual_ledger.py, recounted from
+  harness/136/ledger.csv with stdlib csv;
+* (c) the non-split specialization outputs of residual_dual_specialize.py on
+  the 136 ledger and on the six recorded receipts, with and without a dynamic
+  field, and the split-record digests, re-evaluated from the hashed rule-set
+  specs and the recorded inputs.
+
+Isolation
+---------
+This module imports nothing from residual_dual_order.py, residual_ledger.py,
+residual_dual_specialize.py, verify_split_record.py, or coherence_pump.py, and
+shares no code with them. The target scripts are only run as separate
+processes, and their stdout is parsed as text.
+
+Scope
+-----
+* Pack-side utility. Standard library only. Python 3.10+. Reads files, runs
+  the target scripts as subprocesses, writes nothing. No network.
+* Agreement between two evaluators on the same inputs is internal
+  consistency. Both evaluators run on the same Python standard library and
+  host runtime. Schema remains mbcad.receipt.v0.
+
+Run
+---
+python3 verify_pack_computations.py [--order | --ledger | --specialize | --all] [--json]
+Default is --all. Exit 0 when every selected check passes, 1 otherwise.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Callable, Sequence
+
+FORMAT = "pack-side.verify-pack-computations.v0"
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+LEDGER = REPO / "harness" / "136" / "ledger.csv"
+RECEIPTS = HERE / "receipts_v0_recorded.jsonl"
+
+ORDER_TARGETS = {"C01": ("order",)}
+LEDGER_TARGETS = {"C02": ("ledger",)}
+SPECIALIZE_TARGETS = {
+    "C03": ("ledger", ()),
+    "C04": ("ledger", ("fallback_charge",)),
+    "C05": ("receipts", ()),
+    "C06": ("receipts", ("thesis",)),
+    "C07": ("receipts", ()),
+    "C08": ("receipts", ("thesis",)),
+    "C09": ("ledger", ()),
+    "C10": ("ledger", ("fallback_charge",)),
+}
+
+
+class PackVerifyError(ValueError):
+    """Fail-closed input error. No partial result."""
+
+
+# ---------------------------------------------------------------------------
+# Canonical JSON and digests
+# ---------------------------------------------------------------------------
+
+
+def canon(obj: Any) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def sha_obj(obj: Any) -> str:
+    return hashlib.sha256(canon(obj).encode("ascii")).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# Running a target script as a separate process
+# ---------------------------------------------------------------------------
+
+
+def run_target(args: Sequence[str], pack_side: Path = HERE) -> tuple[int | None, str]:
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    try:
+        proc = subprocess.run(
+            [sys.executable, *args],
+            cwd=pack_side,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None, ""
+    return proc.returncode, proc.stdout
+
+
+class Checks:
+    """Collect named comparisons for one section."""
+
+    def __init__(self, section: str) -> None:
+        self.section = section
+        self.items: list[dict[str, Any]] = []
+
+    def expect(self, claim: str, name: str, got: Any, want: Any) -> None:
+        self.items.append(
+            {
+                "claim": claim,
+                "check": name,
+                "ok": got == want,
+                "got": got,
+                "expected": want,
+            }
+        )
+
+    def fail(self, claim: str, name: str, reason: str) -> None:
+        self.items.append(
+            {"claim": claim, "check": name, "ok": False, "got": reason, "expected": None}
+        )
+
+
+# ---------------------------------------------------------------------------
+# (a) Orbit closure, by Floyd's tortoise and hare
+# ---------------------------------------------------------------------------
+
+
+def step_bulgarian(piles: tuple) -> tuple:
+    """Take one card from each pile, add a pile of that size, drop empties,
+    order piles from largest to smallest."""
+    taken = len(piles)
+    kept = [n - 1 for n in piles if n >= 2]
+    return tuple(sorted([*kept, taken], reverse=True))
+
+
+def step_double_mod_243(x: int) -> int:
+    return (x * 2) % 243
+
+
+def step_rotate_five(arm: int) -> int:
+    return (arm + 1) % 5
+
+
+def step_ducci(t: tuple) -> tuple:
+    size = len(t)
+    return tuple(abs(t[i] - t[(i + 1) % size]) for i in range(size))
+
+
+def floyd_orbit(start: Any, step: Callable[[Any], Any], max_steps: int) -> dict[str, Any]:
+    """Preperiod and minimal period by Floyd's tortoise-and-hare method.
+
+    The tortoise moves one step at a time and the hare two. After they meet,
+    the tortoise restarts at the start state and both move one step at a
+    time; the number of moves until they meet again is the preperiod. The
+    period is the length of the loop from the meeting point. The orbit is
+    closed within max_steps only if a repeated state occurs after at most
+    max_steps applications, that is, when preperiod + period <= max_steps.
+    Step applications are counted.
+    """
+    applications = 0
+
+    def f(x: Any) -> Any:
+        nonlocal applications
+        applications += 1
+        return step(x)
+
+    tortoise = f(start)
+    hare = f(f(start))
+    while tortoise != hare:
+        tortoise = f(tortoise)
+        hare = f(f(hare))
+    preperiod = 0
+    tortoise = start
+    while tortoise != hare:
+        tortoise = f(tortoise)
+        hare = f(hare)
+        preperiod += 1
+    period = 1
+    hare = f(tortoise)
+    while tortoise != hare:
+        hare = f(hare)
+        period += 1
+    closed = preperiod + period <= max_steps
+    if not closed:
+        return {"closed": False, "preperiod": None, "period": None, "applications": applications}
+    return {"closed": True, "preperiod": preperiod, "period": period, "applications": applications}
+
+
+ORDER_EXAMPLES: tuple[tuple[str, Any, Callable[[Any], Any], int, int], ...] = (
+    ("Bulgarian solitaire n=6 from (6,)", (6,), step_bulgarian, 3, 1),
+    ("Bulgarian solitaire n=7 from (7,)", (7,), step_bulgarian, 3, 4),
+    ("Order of 2 mod 243 from x=1", 1, step_double_mod_243, 0, 162),
+    ("Five-arm rotation by 72 degrees from arm 0", 0, step_rotate_five, 0, 5),
+    ("Ducci on (1, 2, 3, 4)", (1, 2, 3, 4), step_ducci, 5, 1),
+)
+DEFAULT_MAX_STEPS = 1_000_000
+
+
+def parse_order_output(text: str) -> dict[str, dict[str, Any]]:
+    """Map each printed example name to its closed/preperiod/period line."""
+    out: dict[str, dict[str, Any]] = {}
+    name = None
+    for line in text.splitlines():
+        if line.startswith("- "):
+            name = line[2:].strip()
+            if name.startswith("fail-closed demo"):
+                name = "fail-closed demo"
+        if name is not None and "closed=" in line and name not in out:
+            fields = dict(tok.split("=", 1) for tok in line.split() if "=" in tok)
+
+            def conv(v: str | None) -> Any:
+                if v is None or v == "None":
+                    return None
+                if v in ("True", "False"):
+                    return v == "True"
+                try:
+                    return int(v)
+                except ValueError:
+                    return v
+
+            out[name] = {k: conv(fields.get(k)) for k in ("closed", "preperiod", "period")}
+    return out
+
+
+def check_order(pack_side: Path = HERE, orbit: Callable[..., dict[str, Any]] = floyd_orbit) -> Checks:
+    ch = Checks("order")
+    code, out = run_target(("residual_dual_order.py",), pack_side)
+    ch.expect("C01", "residual_dual_order.py exit code", code, 0)
+    printed = parse_order_output(out)
+    for name, start, step, mu, lam in ORDER_EXAMPLES:
+        got = orbit(start, step, DEFAULT_MAX_STEPS)
+        ch.expect("C01", name + ": recomputed (closed, preperiod, period) equals claim",
+                  (got["closed"], got["preperiod"], got["period"]), (True, mu, lam))
+        shown = printed.get(name)
+        ch.expect("C01", name + ": printed by residual_dual_order.py equals recomputed",
+                  None if shown is None else (shown["closed"], shown["preperiod"], shown["period"]),
+                  (got["closed"], got["preperiod"], got["period"]))
+    demo = orbit((7,), step_bulgarian, 2)
+    ch.expect("C01", "fail-closed demo max_steps=2: recomputed not closed",
+              (demo["closed"], demo["period"]), (False, None))
+    shown = printed.get("fail-closed demo")
+    ch.expect("C01", "fail-closed demo: printed by residual_dual_order.py equals recomputed",
+              None if shown is None else (shown["closed"], shown["period"]),
+              (demo["closed"], demo["period"]))
+    return ch
+
+
+# ---------------------------------------------------------------------------
+# (b) 97-row ledger summary, recounted from the CSV
+# ---------------------------------------------------------------------------
+
+LEDGER_HEADER = (
+    "instance", "family", "vars", "clauses", "oracle", "solver", "agree", "path",
+    "fallback_charge", "det_binary", "det_local", "det_pair", "det_affine",
+    "det_resolution", "solver_ms", "status",
+)
+LEDGER_INTS = frozenset({
+    "vars", "clauses", "agree", "fallback_charge", "det_binary", "det_local",
+    "det_pair", "det_affine", "det_resolution", "solver_ms",
+})
+DETECTORS = ("det_binary", "det_local", "det_pair", "det_affine", "det_resolution")
+
+
+def read_ledger(path: Path = LEDGER) -> list[dict[str, Any]]:
+    if not path.is_file():
+        raise PackVerifyError("ledger file not found: " + str(path))
+    try:
+        with path.open(newline="", encoding="utf-8") as fh:
+            table = list(csv.reader(fh))
+    except (UnicodeDecodeError, csv.Error) as exc:
+        raise PackVerifyError("ledger file cannot be read: %s" % exc)
+    if not table or tuple(table[0]) != LEDGER_HEADER:
+        raise PackVerifyError("ledger header differs from the declared columns")
+    rows = []
+    seen = set()
+    for n, raw in enumerate(table[1:], start=2):
+        if len(raw) != len(LEDGER_HEADER):
+            raise PackVerifyError("ledger line %d: wrong number of fields" % n)
+        row: dict[str, Any] = {}
+        for col, val in zip(LEDGER_HEADER, raw):
+            if col in LEDGER_INTS:
+                try:
+                    row[col] = int(val)
+                except ValueError:
+                    raise PackVerifyError("ledger line %d: %s is not an integer" % (n, col))
+            else:
+                row[col] = val
+        if row["instance"] in seen:
+            raise PackVerifyError("ledger line %d: duplicate instance" % n)
+        seen.add(row["instance"])
+        rows.append(row)
+    return rows
+
+
+def recount_ledger(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    charges = [r["fallback_charge"] for r in rows]
+    disagreeing = [
+        r["instance"] for r in rows
+        if not (r["oracle"] == r["solver"] and r["agree"] == 1)
+    ]
+    paths: dict[str, int] = {}
+    for r in rows:
+        paths[r["path"]] = paths.get(r["path"], 0) + 1
+    statuses: dict[str, int] = {}
+    for r in rows:
+        statuses[r["status"]] = statuses.get(r["status"], 0) + 1
+    families: list[str] = []
+    for r in rows:
+        if r["family"] not in families:
+            families.append(r["family"])
+    fam_counts = {f: sum(1 for r in rows if r["family"] == f) for f in families}
+    return {
+        "rows": len(rows),
+        "agree": len(rows) - len(disagreeing),
+        "mismatches": disagreeing,
+        "residual_state": "mismatch" if disagreeing else "executable-slice",
+        "charge_positive": sum(1 for c in charges if c > 0),
+        "charge_min": min(charges) if charges else None,
+        "charge_max": max(charges) if charges else None,
+        "charge_sum": sum(charges),
+        "paths": paths,
+        "detectors": {d: sum(r[d] for r in rows) for d in DETECTORS},
+        "statuses": statuses,
+        "families": fam_counts,
+    }
+
+
+def parse_kv_line(line: str) -> dict[str, str]:
+    """Parse 'a: 1  b: 2/3' style fragments separated by two spaces."""
+    out: dict[str, str] = {}
+    for part in line.split("  "):
+        part = part.strip()
+        if ": " in part:
+            k, v = part.split(": ", 1)
+            out[k.strip()] = v.strip()
+        elif ":" in part:
+            k, v = part.split(":", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def parse_pairs(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for part in text.split(", "):
+        if "=" in part:
+            k, v = part.rsplit("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+LEDGER_RECORDED: dict[str, Any] = {
+    "rows": 97,
+    "agree": 97,
+    "mismatches": [],
+    "residual_state": "executable-slice",
+    "charge_positive": 72,
+    "charge_min": 0,
+    "charge_max": 102030113,
+    "charge_sum": 241658968,
+    "paths": {"polynomial/pre-branch": 25, "exponential-fallback": 72},
+    "detectors": {"det_binary": 13, "det_local": 0, "det_pair": 0, "det_affine": 0,
+                  "det_resolution": 12},
+    "statuses": {"ok": 97},
+}
+
+
+def check_ledger(pack_side: Path = HERE, ledger: Path = LEDGER) -> Checks:
+    ch = Checks("ledger")
+    try:
+        rows = read_ledger(ledger)
+    except PackVerifyError as exc:
+        ch.fail("C02", "read harness/136/ledger.csv", str(exc))
+        return ch
+    s = recount_ledger(rows)
+    code, out = run_target(("residual_ledger.py",), pack_side)
+    ch.expect("C02", "residual_ledger.py exit code", code, 0)
+    lines = out.splitlines()
+    top: dict[str, str] = {}
+    fam_printed: dict[str, dict[str, str]] = {}
+    current = None
+    in_families = False
+    for line in lines:
+        if line.startswith("per family:"):
+            in_families = True
+            continue
+        if in_families:
+            if line.startswith("  ") and not line.startswith("    "):
+                current = line.strip()
+                fam_printed[current] = {}
+            elif current is not None:
+                parsed = parse_kv_line(line)
+                for tok in line.split():
+                    if tok.startswith("n="):
+                        parsed["n"] = tok[2:]
+                fam_printed[current].update(parsed)
+            continue
+        if line.startswith(("residual_state:", "rows:", "agreement:", "fallback_charge:",
+                            "paths:", "detectors:", "status:")):
+            top.update(parse_kv_line(line))
+    ch.expect("C02", "row count", top.get("rows"), str(s["rows"]))
+    ch.expect("C02", "claim row count 97", s["rows"], 97)
+    ch.expect("C02", "residual_state", top.get("residual_state"), s["residual_state"])
+    ch.expect("C02", "agreement", top.get("agreement"), "%d/%d" % (s["agree"], s["rows"]))
+    ch.expect("C02", "mismatches", top.get("mismatches"),
+              "%d (%s)" % (len(s["mismatches"]),
+                           ", ".join(s["mismatches"]) if s["mismatches"] else "none"))
+    charge_line = {}
+    for line in lines:
+        if line.startswith("fallback_charge:"):
+            for tok in line.split(":", 1)[1].split():
+                if "=" in tok:
+                    k, v = tok.split("=", 1)
+                    charge_line[k] = v
+            break
+    ch.expect("C02", "fallback_charge", charge_line,
+              {"n>0": str(s["charge_positive"]), "min": str(s["charge_min"]),
+               "max": str(s["charge_max"]), "sum": str(s["charge_sum"])})
+    ch.expect("C02", "paths", parse_pairs(top.get("paths", "")),
+              {k: str(v) for k, v in s["paths"].items()})
+    ch.expect("C02", "detectors", parse_pairs(top.get("detectors", "")),
+              {k: str(v) for k, v in s["detectors"].items()})
+    ch.expect("C02", "status", parse_pairs(top.get("status", "")),
+              {k: str(v) for k, v in s["statuses"].items()})
+    for key, want in LEDGER_RECORDED.items():
+        ch.expect("C02", "recounted " + key + " equals the recorded ledger summary", s[key], want)
+    ch.expect("C02", "per-family row counts",
+              {f: v.get("n") for f, v in fam_printed.items()},
+              {f: str(n) for f, n in s["families"].items()})
+    return ch
+
+
+# ---------------------------------------------------------------------------
+# (c) Specialization, re-evaluated from the hashed rule-set specs
+# ---------------------------------------------------------------------------
+
+SPEC_FORMAT = "pack-side.residual-specialize-spec.v0"
+UNKNOWN = "unknown"
+
+LEDGER_SPEC: dict[str, Any] = {
+    "format": SPEC_FORMAT,
+    "clauses": [
+        {"name": "hold-oracle-disagreement", "verdict": "hold",
+         "atoms": [{"field": "agree", "op": "!=", "value": 1}]},
+        {"name": "hold-status-not-ok", "verdict": "hold",
+         "atoms": [{"field": "status", "op": "!=", "value": "ok"}]},
+        {"name": "close-pre-branch-exit", "verdict": "close",
+         "atoms": [{"field": "path", "op": "==", "value": "polynomial/pre-branch"},
+                   {"field": "fallback_charge", "op": "==", "value": 0}]},
+        {"name": "close-resolution-detector", "verdict": "close",
+         "atoms": [{"field": "det_resolution", "op": ">=", "value": 1}]},
+        {"name": "close-binary-detector", "verdict": "close",
+         "atoms": [{"field": "det_binary", "op": ">=", "value": 1}]},
+        {"name": "close-local-detector", "verdict": "close",
+         "atoms": [{"field": "det_local", "op": ">=", "value": 1}]},
+        {"name": "close-charge-within-bound", "verdict": "close",
+         "atoms": [{"field": "path", "op": "==", "value": "exponential-fallback"},
+                   {"field": "fallback_charge", "op": "<=", "value": 100000}]},
+    ],
+}
+RECEIPT_SPEC: dict[str, Any] = {
+    "format": SPEC_FORMAT,
+    "clauses": [
+        {"name": "hold-run-not-successful", "verdict": "hold",
+         "atoms": [{"field": "success", "op": "==", "value": False}]},
+        {"name": "close-deferred-holonomy-withheld", "verdict": "close",
+         "atoms": [{"field": "thesis", "op": "==", "value": "DEFERRED"},
+                   {"field": "SINK", "op": "==", "value": ["holonomy"]}]},
+        {"name": "close-live-empty-sink", "verdict": "close",
+         "atoms": [{"field": "thesis", "op": "==", "value": "LIVE"},
+                   {"field": "SINK", "op": "==", "value": []}]},
+        {"name": "close-native-event-record", "verdict": "close",
+         "atoms": [{"field": "R_event_gate", "op": "==", "value": "NATIVE"}]},
+        {"name": "close-pump-live", "verdict": "close",
+         "atoms": [{"field": "pump_live", "op": "==", "value": True}]},
+        {"name": "hold-load-above-soft-threshold", "verdict": "hold",
+         "atoms": [{"field": "load_final", "op": ">", "value": 0.15}]},
+    ],
+}
+SPEC_SHA256 = {
+    "ledger": "0087f84d38591efc5d85e0304ebc731c3cffd0e5fc465c6d0cee17d41e98208c",
+    "receipts": "8ba86b36b2bd9cc68ce2c5a74b02f4a222c8d2452065718f91a5b139f52b3139",
+}
+INPUT_SHA256 = {
+    "ledger": "077ab07ebdf9c4dce9d202e10b19231355bd129f96901637b65adaa53ba46ffe",
+    "receipts": "214f241b748b82413e2c51ac133b527491acf0a56bc0e426d0d5009d6bc54cfd",
+}
+LEDGER_RESIDUAL_COLUMNS = tuple(c for c in LEDGER_HEADER if c != "solver_ms")
+RECEIPT_REQUIRED = frozenset({"thesis", "y_shape", "SINK", "R_event"})
+
+
+def _type_name(v: Any) -> str:
+    if isinstance(v, bool):
+        return "bool"
+    if isinstance(v, (int, float)):
+        return "number"
+    if isinstance(v, str):
+        return "string"
+    if isinstance(v, list):
+        return "list"
+    if v is None:
+        return "null"
+    return type(v).__name__
+
+
+def atom_holds(atom: dict[str, Any], rec: dict[str, Any], dynamic: frozenset) -> Any:
+    field = atom["field"]
+    if field in dynamic or field not in rec:
+        return UNKNOWN
+    have, want, op = rec[field], atom["value"], atom["op"]
+    if op == "in":
+        return have in want
+    if _type_name(have) != _type_name(want):
+        raise PackVerifyError("type mismatch on %r" % field)
+    if op == "==":
+        return have == want
+    if op == "!=":
+        return have != want
+    if op == "<":
+        return have < want
+    if op == "<=":
+        return have <= want
+    if op == ">":
+        return have > want
+    if op == ">=":
+        return have >= want
+    raise PackVerifyError("unknown operator %r" % op)
+
+
+def clause_holds(clause: dict[str, Any], rec: dict[str, Any], dynamic: frozenset) -> Any:
+    seen_unknown = False
+    for atom in clause["atoms"]:
+        v = atom_holds(atom, rec, dynamic)
+        if v is False:
+            return False
+        if v == UNKNOWN:
+            seen_unknown = True
+    return UNKNOWN if seen_unknown else True
+
+
+def evaluate(records: dict[str, dict[str, Any]], spec: dict[str, Any],
+             dynamic: Sequence[str] = ()) -> dict[str, Any]:
+    """Ordered first-match evaluation with three-valued clause results.
+
+    For each key in sorted order, walk the clauses in declared order. A false
+    clause is skipped; an unknown clause is pending; the first true clause
+    decides only if no earlier clause is pending. A decided close closes the
+    key, a decided hold holds it, anything else leaves it open.
+    """
+    dyn = frozenset(dynamic)
+    clauses = spec["clauses"]
+    fired = {c["name"]: 0 for c in clauses}
+    pending_n = {c["name"]: 0 for c in clauses}
+    true_n = {c["name"]: 0 for c in clauses}
+    closed_keys: list[str] = []
+    residual: list[dict[str, Any]] = []
+    held = 0
+    steps: list[dict[str, Any]] = []
+    names = {True: "true", False: "false", UNKNOWN: "unknown"}
+    for index, key in enumerate(sorted(records)):
+        rec = records[key]
+        values = {c["name"]: clause_holds(c, rec, dyn) for c in clauses}
+        for c in clauses:
+            if values[c["name"]] is True:
+                true_n[c["name"]] += 1
+        pending: list[str] = []
+        decided = None
+        for c in clauses:
+            v = values[c["name"]]
+            if v is False:
+                continue
+            if v == UNKNOWN:
+                pending.append(c["name"])
+                continue
+            decided = c
+            break
+        for name in pending:
+            pending_n[name] += 1
+        if decided is not None and not pending:
+            fired[decided["name"]] += 1
+            if decided["verdict"] == "close":
+                closed_keys.append(key)
+                outcome, state = "closed", None
+            else:
+                held += 1
+                residual.append({"key": key, "state": "held", "pending": [], "then": decided["name"]})
+                outcome, state = "held", "held"
+        else:
+            residual.append({"key": key, "state": "open", "pending": list(pending),
+                             "then": decided["name"] if decided else None})
+            outcome, state = "open", "open"
+        steps.append({
+            "index": index,
+            "key": key,
+            "clauses": [{"name": c["name"], "value": names[values[c["name"]]]} for c in clauses],
+            "pending": pending,
+            "decided_by": decided["name"] if decided else None,
+            "outcome": outcome,
+            "residual": None if state is None else {
+                "key": key,
+                "state": state,
+                "pending": [] if state == "held" else list(pending),
+                "then": decided["name"] if decided else None,
+            },
+        })
+    unused = [c["name"] for c in clauses if fired[c["name"]] == 0]
+    input_payload = {k: {f: records[k][f] for f in sorted(records[k])} for k in sorted(records)}
+    self_body = {
+        "rules": clauses,
+        "dynamic": sorted(dyn),
+        "fired": {c["name"]: fired[c["name"]] for c in clauses},
+        "pending": {c["name"]: pending_n[c["name"]] for c in clauses if pending_n[c["name"]]},
+        "outside_schema": [],
+    }
+    return {
+        "n_rows": len(records),
+        "n_closed": len(closed_keys),
+        "n_held": held,
+        "n_open": len(residual) - held,
+        "closed_by": [[c["name"], fired[c["name"]]] for c in clauses
+                      if c["verdict"] == "close" and fired[c["name"]]],
+        "held_by": [[c["name"], fired[c["name"]]] for c in clauses
+                    if c["verdict"] == "hold" and fired[c["name"]]],
+        "closed_keys": closed_keys,
+        "residual": residual,
+        "input_sha256": sha_obj(input_payload),
+        "residual_sha256": sha_obj(residual),
+        "rules_sha256": sha_obj(clauses),
+        "fired": [[c["name"], fired[c["name"]]] for c in clauses],
+        "unused": unused,
+        "shadowed": [n for n in unused if true_n[n] > 0 and pending_n[n] == 0],
+        "unmatched": [n for n in unused if true_n[n] == 0 and pending_n[n] == 0],
+        "undecidable": [[c["name"], pending_n[c["name"]]] for c in clauses if pending_n[c["name"]]],
+        "self_sha256": sha_obj(self_body),
+        "steps": steps,
+        "dynamic": sorted(dyn),
+    }
+
+
+def ledger_inputs(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    return {r["instance"]: {c: r[c] for c in LEDGER_RESIDUAL_COLUMNS} for r in rows}
+
+
+def read_receipts(path: Path = RECEIPTS) -> dict[str, dict[str, Any]]:
+    if not path.is_file():
+        raise PackVerifyError("receipt file not found: " + str(path))
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise PackVerifyError("receipt file is not UTF-8")
+    out: dict[str, dict[str, Any]] = {}
+    for n, line in enumerate((l for l in text.splitlines() if l.strip()), start=1):
+        try:
+            item = json.loads(line)
+        except ValueError as exc:
+            raise PackVerifyError("receipt line %d is not valid JSON: %s" % (n, exc))
+        if not isinstance(item, dict) or set(item) != {"key", "receipt"}:
+            raise PackVerifyError("receipt line %d must be a {key, receipt} wrapper" % n)
+        key, rec = item["key"], item["receipt"]
+        if not isinstance(key, str) or not isinstance(rec, dict):
+            raise PackVerifyError("receipt line %d: bad key or receipt" % n)
+        if key in out:
+            raise PackVerifyError("duplicate receipt key %r" % key)
+        if not RECEIPT_REQUIRED <= set(rec) or rec.get("R_event") != "DIRTY":
+            raise PackVerifyError("receipt %r: missing required keys or R_event not DIRTY" % key)
+        out[key] = rec
+    if not out:
+        raise PackVerifyError("receipt file holds no receipts")
+    return out
+
+
+def specialization_closure(records: dict[str, dict[str, Any]], spec: dict[str, Any],
+                           dynamic: Sequence[str]) -> dict[str, Any]:
+    """Orbit of 'specialize the residual again', by Floyd's method."""
+
+    def step(state: tuple) -> tuple:
+        res = evaluate({k: records[k] for k in state}, spec, dynamic)
+        return tuple(e["key"] for e in res["residual"])
+
+    r = floyd_orbit(tuple(sorted(records)), step, 16)
+    idem = bool(r["closed"] and r["period"] == 1 and r["preperiod"] is not None
+                and r["preperiod"] <= 1)
+    return {"closed": r["closed"], "preperiod": r["preperiod"], "period": r["period"],
+            "idempotent": idem}
+
+
+def derivation_digest(kind: str, records: dict[str, dict[str, Any]], spec: dict[str, Any],
+                      dynamic: Sequence[str], res: dict[str, Any]) -> str:
+    source = "harness/136/ledger.csv" if kind == "ledger" else "receipts_v0_recorded.jsonl"
+    body = {
+        "format": "pack-side.residual-specialize-derivation.v0",
+        "input_kind": kind,
+        "source": source,
+        "dynamic": sorted(dynamic),
+        "outside": [],
+        "refused": ["solver_ms"] if kind == "ledger" else [],
+        "spec_sha256": sha_obj(spec),
+        "input_sha256": res["input_sha256"],
+        "steps": res["steps"],
+        "output": {
+            "format": "pack-side.residual-specialize.v0",
+            "specialized": {
+                "source": source,
+                "n_rows": res["n_rows"],
+                "n_closed": res["n_closed"],
+                "n_held": res["n_held"],
+                "n_open": res["n_open"],
+                "closed_by": res["closed_by"],
+                "held_by": res["held_by"],
+                "closed_keys": res["closed_keys"],
+                "residual": res["residual"],
+                "input_sha256": res["input_sha256"],
+                "residual_sha256": res["residual_sha256"],
+            },
+            "specializer": {
+                "rules_sha256": res["rules_sha256"],
+                "n_clauses": len(spec["clauses"]),
+                "fired": res["fired"],
+                "unused": res["unused"],
+                "shadowed": res["shadowed"],
+                "unmatched": res["unmatched"],
+                "undecidable": res["undecidable"],
+                "outside_schema": [],
+                "dynamic": res["dynamic"],
+                "self_sha256": res["self_sha256"],
+            },
+        },
+    }
+    return sha_obj(body)
+
+
+def parse_specialize_output(text: str) -> dict[str, Any]:
+    out: dict[str, Any] = {"lines": {}, "closure": None}
+    for line in text.splitlines():
+        s = line.strip()
+        for prefix in ("rows:", "closed by:", "held by:", "input sha256:", "residual sha256:",
+                       "rules sha256:", "dynamic:", "unused:", "shadowed:", "unmatched:",
+                       "undecidable:", "self sha256:", "closed fraction", "charge closed",
+                       "closure:"):
+            if s.startswith(prefix) and prefix not in out["lines"]:
+                out["lines"][prefix] = s
+    return out
+
+
+def _list_after(line: str | None) -> list[str] | None:
+    if line is None or ":" not in line:
+        return None
+    rest = line.split(":", 1)[1].strip()
+    if rest == "(none)":
+        return []
+    return [x.strip() for x in rest.split(",")]
+
+
+def _pairs_counts(line: str | None) -> list[list[Any]] | None:
+    items = _list_after(line)
+    if items is None:
+        return None
+    out = []
+    for it in items:
+        k, v = it.rsplit("=", 1)
+        out.append([k.strip(), int(v)])
+    return out
+
+
+def check_specialize(pack_side: Path = HERE, ledger: Path = LEDGER,
+                     receipts: Path = RECEIPTS) -> Checks:
+    ch = Checks("specialize")
+    try:
+        rows = read_ledger(ledger)
+        lrecs = ledger_inputs(rows)
+        rrecs = read_receipts(receipts)
+    except PackVerifyError as exc:
+        ch.fail("C03", "read inputs", str(exc))
+        return ch
+    specs = {"ledger": LEDGER_SPEC, "receipts": RECEIPT_SPEC}
+    inputs = {"ledger": lrecs, "receipts": rrecs}
+    for kind in ("ledger", "receipts"):
+        ch.expect("C03" if kind == "ledger" else "C05",
+                  kind + " rule-set spec sha256 equals recorded",
+                  sha_obj(specs[kind]), SPEC_SHA256[kind])
+        ch.expect("C03" if kind == "ledger" else "C05",
+                  kind + " input sha256 equals recorded",
+                  sha_obj({k: {f: inputs[kind][k][f] for f in sorted(inputs[kind][k])}
+                           for k in sorted(inputs[kind])}),
+                  INPUT_SHA256[kind])
+
+    nonsplit = [
+        ("C03", "ledger", (), ()),
+        ("C04", "ledger", ("fallback_charge",), ("--dynamic", "fallback_charge")),
+        ("C05", "receipts", (), ("--receipts",)),
+        ("C06", "receipts", ("thesis",), ("--receipts", "--dynamic", "thesis")),
+    ]
+    for claim, kind, dyn, extra in nonsplit:
+        res = evaluate(inputs[kind], specs[kind], dyn)
+        clo = specialization_closure(inputs[kind], specs[kind], dyn)
+        code, out = run_target(("residual_dual_specialize.py", *extra), pack_side)
+        p = parse_specialize_output(out)["lines"]
+        ch.expect(claim, "residual_dual_specialize.py exit code", code, 0)
+        ch.expect(claim, "rows / closed / held / open", p.get("rows:"),
+                  "rows: %d  closed: %d  held: %d  open: %d" % (
+                      res["n_rows"], res["n_closed"], res["n_held"], res["n_open"]))
+        ch.expect(claim, "closed by", _pairs_counts(p.get("closed by:")), res["closed_by"])
+        ch.expect(claim, "held by", _pairs_counts(p.get("held by:")), res["held_by"])
+        ch.expect(claim, "input sha256", (p.get("input sha256:") or "").split()[-1], res["input_sha256"])
+        ch.expect(claim, "residual sha256", (p.get("residual sha256:") or "").split()[-1],
+                  res["residual_sha256"])
+        ch.expect(claim, "rules sha256", (p.get("rules sha256:") or "").split()[-1], res["rules_sha256"])
+        ch.expect(claim, "dynamic", _list_after(p.get("dynamic:")), sorted(dyn))
+        ch.expect(claim, "unused", _list_after(p.get("unused:")), res["unused"])
+        ch.expect(claim, "shadowed", _list_after(p.get("shadowed:")), res["shadowed"])
+        ch.expect(claim, "unmatched", _list_after(p.get("unmatched:")), res["unmatched"])
+        ch.expect(claim, "undecidable", _pairs_counts(p.get("undecidable:")), res["undecidable"])
+        ch.expect(claim, "self sha256", (p.get("self sha256:") or "").split()[-1], res["self_sha256"])
+        ch.expect(claim, "closure (Floyd on repeated specialization)", p.get("closure:"),
+                  "closure: closed=%s preperiod=%s period=%s idempotent=%s" % (
+                      clo["closed"], clo["preperiod"], clo["period"], clo["idempotent"]))
+        if kind == "ledger":
+            closed = set(res["closed_keys"])
+            cc = sum(r["fallback_charge"] for r in rows if r["instance"] in closed)
+            rc = sum(r["fallback_charge"] for r in rows if r["instance"] not in closed)
+            ch.expect(claim, "dual reading charge closed / residual", p.get("charge closed"),
+                      "charge closed %d, residual %d, residual share %d/%d" % (cc, rc, rc, cc + rc))
+            ch.expect(claim, "dual reading closed fraction",
+                      (p.get("closed fraction") or "").split(",")[0],
+                      "closed fraction %d/%d" % (res["n_closed"], res["n_rows"]))
+
+    splits = [
+        ("C07", "receipts", (), ("--receipts", "--emit-split")),
+        ("C08", "receipts", ("thesis",), ("--receipts", "--emit-split", "--dynamic", "thesis")),
+        ("C09", "ledger", (), ("--emit-split",)),
+        ("C10", "ledger", ("fallback_charge",), ("--emit-split", "--dynamic", "fallback_charge")),
+    ]
+    for claim, kind, dyn, extra in splits:
+        res = evaluate(inputs[kind], specs[kind], dyn)
+        code, out = run_target(("residual_dual_specialize.py", *extra), pack_side)
+        ch.expect(claim, "residual_dual_specialize.py --emit-split exit code", code, 0)
+        try:
+            split = json.loads(out)
+        except ValueError:
+            ch.fail(claim, "emitted split record is JSON", "not JSON")
+            continue
+        if not isinstance(split, dict) or set(split) != {"format", "spec", "inputs", "derivation"}:
+            ch.fail(claim, "emitted split record shape", "unexpected shape")
+            continue
+        dv = split["derivation"]
+        ch.expect(claim, "emitted spec equals the hashed rule-set spec", canon(split["spec"]),
+                  canon(specs[kind]))
+        ch.expect(claim, "emitted inputs equal the recorded inputs", canon(split["inputs"]),
+                  canon({k: {f: inputs[kind][k][f] for f in sorted(inputs[kind][k])}
+                         for k in sorted(inputs[kind])}))
+        ch.expect(claim, "spec sha256 recomputed", sha_obj(split["spec"]), SPEC_SHA256[kind])
+        ch.expect(claim, "input sha256 recomputed", sha_obj(split["inputs"]), INPUT_SHA256[kind])
+        ch.expect(claim, "derivation steps recomputed", canon(dv.get("steps")), canon(res["steps"]))
+        ch.expect(claim, "derivation dynamic", dv.get("dynamic"), sorted(dyn))
+        ch.expect(claim, "derivation sha256 recomputed equals recorded",
+                  sha_obj({k: v for k, v in dv.items() if k != "derivation_sha256"}),
+                  dv.get("derivation_sha256"))
+        ch.expect(claim, "derivation sha256 equals independent rebuild",
+                  dv.get("derivation_sha256"), derivation_digest(kind, inputs[kind], specs[kind], dyn, res))
+    return ch
+
+
+# ---------------------------------------------------------------------------
+# Record and CLI
+# ---------------------------------------------------------------------------
+
+
+def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGER,
+           receipts: Path = RECEIPTS) -> dict[str, Any]:
+    results: list[Checks] = []
+    if "order" in sections:
+        results.append(check_order(pack_side))
+    if "ledger" in sections:
+        results.append(check_ledger(pack_side, ledger))
+    if "specialize" in sections:
+        results.append(check_specialize(pack_side, ledger, receipts))
+    items = [dict(i, section=r.section) for r in results for i in r.items]
+    claims: dict[str, dict[str, int]] = {}
+    for i in items:
+        c = claims.setdefault(i["claim"], {"checks": 0, "failed": 0})
+        c["checks"] += 1
+        c["failed"] += 0 if i["ok"] else 1
+    ok = bool(items) and all(i["ok"] for i in items)
+    return {
+        "format": FORMAT,
+        "ok": ok,
+        "sections": [r.section for r in results],
+        "summary": {
+            "checks": len(items),
+            "passed": sum(1 for i in items if i["ok"]),
+            "failed": sum(1 for i in items if not i["ok"]),
+        },
+        "claims": {k: claims[k] for k in sorted(claims)},
+        "checks": items,
+    }
+
+
+def claim_results(record: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Per-claim view used by the claim-to-recheck audit."""
+    out: dict[str, dict[str, Any]] = {}
+    for cid, c in record["claims"].items():
+        out[cid] = {
+            "ok": c["failed"] == 0 and c["checks"] > 0,
+            "checks": c["checks"],
+            "problems": [
+                "%s: got %r, expected %r" % (i["check"], i["got"], i["expected"])
+                for i in record["checks"] if i["claim"] == cid and not i["ok"]
+            ],
+        }
+    return out
+
+
+def format_record(rec: dict[str, Any]) -> str:
+    s = rec["summary"]
+    lines = [
+        "verify_pack_computations (%s; pack-side; separate verifier; internal consistency only)" % FORMAT,
+        "ok: %s" % rec["ok"],
+        "sections: %s" % ", ".join(rec["sections"]),
+        "checks: %d  passed: %d  failed: %d" % (s["checks"], s["passed"], s["failed"]),
+    ]
+    for cid, c in rec["claims"].items():
+        lines.append("  %s  checks %d  failed %d" % (cid, c["checks"], c["failed"]))
+    for i in rec["checks"]:
+        if not i["ok"]:
+            lines.append("  FAILED %s %s: got %r, expected %r" % (
+                i["claim"], i["check"], i["got"], i["expected"]))
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Independently recompute pack_side orbit, ledger, and specialization results."
+    )
+    g = parser.add_mutually_exclusive_group()
+    g.add_argument("--order", action="store_true", help="orbit closure of residual_dual_order.py")
+    g.add_argument("--ledger", action="store_true", help="97-row summary of residual_ledger.py")
+    g.add_argument("--specialize", action="store_true",
+                   help="specialization outputs of residual_dual_specialize.py")
+    g.add_argument("--all", action="store_true", help="all three (default)")
+    parser.add_argument("--json", action="store_true", help="emit the JSON check record")
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    if args.order:
+        sections = ["order"]
+    elif args.ledger:
+        sections = ["ledger"]
+    elif args.specialize:
+        sections = ["specialize"]
+    else:
+        sections = ["order", "ledger", "specialize"]
+    rec = verify(sections)
+    if args.json:
+        json.dump(rec, sys.stdout, indent=2, sort_keys=True)
+        sys.stdout.write("\n")
+    else:
+        sys.stdout.write(format_record(rec))
+    return 0 if rec["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
