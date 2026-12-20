@@ -62,6 +62,16 @@ Moved from neighbors.md by the 2026-11-23 hygiene pass. Original numbers kept fo
 
 **Status:** Engineering reference (Lean 4 formalization of the Birch–Swinnerton-Dyer rank conjecture over \(\mathbb{Q}\) and related finiteness and Tate results, checked independently by two parties, not rerun here). No residual face claimed. No coherence_pump kernel, clock, gate or receipt change. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
 
+## CeadeS/perm5 v0.5.0: Lean 4 lower bounds for regular determinantal representations of the permanents of size 5, 6 and 7
+
+**Source:** “Maritn Hofmann” (author name as listed in the arXiv metadata), “Machine-checked lower bounds for regular determinantal representations of the permanents of size 5, 6 and 7.” arXiv:2612.23453 (v1, December 14, 2026; 13 pages). https://arxiv.org/abs/2612.23453 Formalization: CeadeS/perm5 (Lean 4.36.0, Mathlib v4.36.0; no license file in the repository). https://github.com/CeadeS/perm5 Pinned: annotated tag `v0.5.0`, commit `b5f9ab7f82825aef10add3c177879d2eaaac2b6a`. No archived DOI is pinned here; the stable source is the arXiv version. The paper itself names repository version v0.3.0 as the version it describes and gives a Zenodo DOI for that earlier version; v0.5.0 is later and adds further results.
+
+**Loop:** published Lean formalization → cut to the three regular lower bounds it states (`Perm5.rdc_perm5_ge_20`, `Perm6.rdc_perm6_ge_23`, `Perm7.rdc_perm7_ge_26`) → cut against the present-day measure (as reported by the paper, not rerun here). The paper reports that the formal proofs contain no `sorry`, that `#print axioms` shows only `propext`, `Classical.choice` and `Quot.sound`, that explicit computations use kernel `decide` and not `native_decide`, and that four kernel implementations accepted the proofs: the kernel of Lean, leanchecker, Lean4Lean and nanoda. Neither Lean nor the four-kernel checks were rerun locally here; counts and four-kernel acceptance are paper-reported.
+
+**mbcad reading:** Engineering reference; no residual face claimed. Scope cut: the lower bounds `20`, `23` and `26` for \(n = 5, 6, 7\) apply to *regular* determinantal representations (constant part of rank one less than the size) over an infinite field of characteristic \(\neq 2\). The known fact that every determinantal representation over \(\mathbb{C}\) is regular, which bridges to arbitrary representations and gives \(\mathrm{dc}_{\mathbb{C}}(\mathrm{perm}_n) \ge 20, 23, 26\), stays outside Lean by the author's own statement. No shared adjacency with the energy-sheet faces and no term that writes \(\dot{E}\).
+
+**Status:** Engineering reference (Lean 4 lower bounds for regular determinantal representations of the permanents of size 5, 6 and 7, four-kernel acceptance paper-reported, not rerun here). No residual face claimed. No coherence_pump kernel, clock, gate or receipt change. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
+
 The entries below were moved from neighbors.md on 2026-12-16 with their original numbers. They carry no residual face; source and Loop text are kept as they were, with pins added where noted.
 
 ## 9. Yang–Mills one-cube estimate and constrained block gap
