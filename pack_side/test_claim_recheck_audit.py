@@ -9,7 +9,12 @@ import contextlib
 import dataclasses
 import io
 import json
+import os
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -41,7 +46,7 @@ class TestTableParity(unittest.TestCase):
         by_id = {r[0]: r for r in _table_rows()}
         for c in cra.CLAIMS:
             row = by_id[c.claim_id]
-            self.assertEqual(len(row), 6, c.claim_id)
+            self.assertEqual(len(row), 7, c.claim_id)
             self.assertEqual(row[1], Q + c.source + Q, c.claim_id)
             self.assertEqual(row[2], c.summary.replace("|", "\\|"), c.claim_id)
             self.assertEqual(row[3], c.kind, c.claim_id)
@@ -93,7 +98,8 @@ class TestLiveRun(unittest.TestCase):
         self.assertEqual(r["format"], cra.FORMAT)
         self.assertEqual(r["summary"], {
             "claims": 19, "executable_recheck": 10, "passed": 10, "failed": 0,
-            "commentary_only": 9, "skipped_unverified": 9})
+            "commentary_only": 9, "skipped_unverified": 9,
+            "human_reviewed_yes": 0, "human_reviewed_no": 19})
         self.assertEqual(r["audit_sha256"], cra.audit_digest(r))
 
     def test_repeat_runs_byte_identical(self):
@@ -212,6 +218,172 @@ class TestDriftAndTamper(unittest.TestCase):
     def test_commentary_with_command_fails_closed(self):
         with self.assertRaises(cra.AuditError):
             cra.audit(_replace("C11", steps=_claim("C01").steps))
+
+
+def _md_text():
+    return TABLE.read_text(encoding="utf-8")
+
+
+def _md_section_list(heading):
+    text = _md_text()
+    start = text.index(heading) + len(heading)
+    items = []
+    for line in text[start:].splitlines():
+        if line.startswith("- "):
+            items.append(line[2:])
+        elif items and line.strip():
+            break
+    return items
+
+
+class TestHumanReviewedAndBoundary(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.record = cra.audit()
+
+    def test_header_has_human_reviewed_column(self):
+        header = [l for l in _md_text().splitlines() if l.startswith("| Claim ID |")]
+        self.assertEqual(len(header), 1)
+        self.assertEqual(
+            [c.strip() for c in header[0].strip().strip("|").split(" | ")][-1],
+            "Human reviewed",
+        )
+
+    def test_human_reviewed_parity(self):
+        by_id = {r[0]: r for r in _table_rows()}
+        for c in cra.CLAIMS:
+            cell = by_id[c.claim_id][6]
+            self.assertIn(cell, ("yes", "no"), c.claim_id)
+            self.assertIsInstance(c.human_reviewed, bool, c.claim_id)
+            self.assertEqual(cell, c.human_reviewed_text(), c.claim_id)
+
+    def test_every_row_is_no_without_recorded_review(self):
+        # No recorded human line-by-line review is on file in this repository.
+        for c in cra.CLAIMS:
+            self.assertIs(c.human_reviewed, False, c.claim_id)
+        for r in _table_rows():
+            self.assertEqual(r[6], "no", r[0])
+
+    def test_invalid_table_value_detected(self):
+        for bad in ("maybe", "Yes", "", "true"):
+            self.assertNotIn(bad, ("yes", "no"))
+        rows = [list(r) for r in _table_rows()]
+        rows[0][6] = "maybe"
+        mismatched = [r for r in rows if r[6] not in ("yes", "no")]
+        self.assertEqual(len(mismatched), 1)
+
+    def test_registry_mismatch_detected(self):
+        changed = _replace("C01", human_reviewed=True)
+        by_id = {r[0]: r for r in _table_rows()}
+        diffs = [c.claim_id for c in changed if by_id[c.claim_id][6] != c.human_reviewed_text()]
+        self.assertEqual(diffs, ["C01"])
+        rec = cra.audit(changed)
+        self.assertEqual(rec["summary"]["human_reviewed_yes"], 1)
+        self.assertEqual(rec["summary"]["human_reviewed_no"], 18)
+        row = next(r for r in rec["claims"] if r["claim_id"] == "C01")
+        self.assertEqual(row["human_reviewed"], "yes")
+
+    def test_non_bool_human_reviewed_fails_closed(self):
+        for bad in ("yes", 1, None):
+            with self.assertRaises(cra.AuditError):
+                cra.audit(_replace("C02", human_reviewed=bad))
+
+    def test_record_human_reviewed_values_and_counts(self):
+        r = self.record
+        self.assertEqual(len(r["claims"]), 19)
+        for row in r["claims"]:
+            self.assertIn(row["human_reviewed"], ("yes", "no"))
+        self.assertEqual(
+            r["summary"]["human_reviewed_yes"],
+            sum(row["human_reviewed"] == "yes" for row in r["claims"]),
+        )
+        self.assertEqual(
+            r["summary"]["human_reviewed_no"],
+            sum(row["human_reviewed"] == "no" for row in r["claims"]),
+        )
+        self.assertEqual(r["summary"]["human_reviewed_yes"] + r["summary"]["human_reviewed_no"], 19)
+        self.assertEqual(r["summary"]["human_reviewed_yes"], 0)
+
+    def test_trusted_base_and_known_holes_present(self):
+        r = self.record
+        for key in ("trusted_base", "known_holes"):
+            self.assertIn(key, r)
+            self.assertIsInstance(r[key], list)
+            self.assertGreater(len(r[key]), 0)
+            for item in r[key]:
+                self.assertIsInstance(item, str)
+                self.assertTrue(item.strip())
+        self.assertEqual(r["trusted_base"], list(cra.TRUSTED_BASE))
+        self.assertEqual(r["known_holes"], list(cra.KNOWN_HOLES))
+        joined_tb = " ".join(r["trusted_base"])
+        for name in ("Python", "residual_dual_order.py", "residual_dual_specialize.py",
+                     "residual_ledger.py", "claim_recheck_audit.py",
+                     "receipts_v0_recorded.jsonl", "test_claim_recheck_audit.py"):
+            self.assertIn(name, joined_tb)
+        joined_kh = " ".join(r["known_holes"])
+        for phrase in ("no second, separate evaluator", "Lean 4", "C11-C19",
+                       "no external trust anchor", "internal consistency only"):
+            self.assertIn(phrase, joined_kh)
+
+    def test_md_section_matches_record(self):
+        self.assertIn("## Trusted base and known holes", _md_text())
+        self.assertEqual(_md_section_list("**Trusted base.**"), self.record["trusted_base"])
+        self.assertEqual(_md_section_list("**Known holes / not covered.**"), self.record["known_holes"])
+
+    def test_boundary_blocks_deterministic(self):
+        a, b = cra.audit(), cra.audit()
+        self.assertEqual(a["trusted_base"], b["trusted_base"])
+        self.assertEqual(a["known_holes"], b["known_holes"])
+
+    def test_cli_text_reports_counts_and_boundary(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cra.main([]), 0)
+        text = out.getvalue()
+        self.assertIn("human-reviewed: yes 0  no 19", text)
+        self.assertIn("trusted base:", text)
+        self.assertIn("known holes:", text)
+        self.assertIn("human-reviewed=no", text)
+
+
+def _copy_checkout(dest):
+    shutil.copytree(
+        cra.REPO,
+        dest,
+        ignore=shutil.ignore_patterns(".git", "__pycache__"),
+    )
+
+
+def _cli_json(root):
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    proc = subprocess.run(
+        [sys.executable, "pack_side/claim_recheck_audit.py", "--json"],
+        cwd=root, env=env, capture_output=True, timeout=600, check=False,
+    )
+    return proc.returncode, proc.stdout
+
+
+class TestCliRepeatability(unittest.TestCase):
+    def test_repeat_cli_runs_byte_identical(self):
+        codes, outs = zip(*[_cli_json(cra.REPO) for _ in range(2)])
+        self.assertEqual(codes, (0, 0))
+        self.assertEqual(outs[0], outs[1])
+        rec = json.loads(outs[0])
+        self.assertEqual(rec["audit_sha256"], cra.audit_digest(rec))
+
+    def test_cli_json_identical_across_two_checkout_paths(self):
+        with tempfile.TemporaryDirectory(prefix="claim-recheck-copy-") as tmp:
+            a = Path(tmp) / "checkout-a"
+            b = Path(tmp) / "a-much-longer-checkout-path-name" / "checkout-b"
+            _copy_checkout(a)
+            _copy_checkout(b)
+            code_a, out_a = _cli_json(a)
+            code_b, out_b = _cli_json(b)
+        self.assertEqual((code_a, code_b), (0, 0))
+        self.assertEqual(out_a, out_b)
+        self.assertEqual(
+            json.loads(out_a)["audit_sha256"], cra.audit()["audit_sha256"]
+        )
 
 
 if __name__ == "__main__":

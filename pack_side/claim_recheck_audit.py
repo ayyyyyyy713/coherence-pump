@@ -54,6 +54,34 @@ PASSED = "passed"
 FAILED = "failed"
 SKIPPED = "skipped-unverified"
 
+# Human review is recorded per claim as a bool and written as "yes" / "no".
+# "no" means no recorded human line-by-line review of the underlying proof,
+# derivation, or source is on file in this repository. A row becomes "yes"
+# only after an explicit human review is recorded.
+HUMAN_REVIEWED_YES = "yes"
+HUMAN_REVIEWED_NO = "no"
+
+TRUSTED_BASE: tuple[str, ...] = (
+    "the local Python interpreter and its standard library",
+    "the pack_side/ scripts invoked: residual_dual_order.py, "
+    "residual_dual_specialize.py, residual_ledger.py, and claim_recheck_audit.py",
+    "the checked-in recorded receipt file pack_side/receipts_v0_recorded.jsonl, "
+    "the checked-in ledger harness/136/ledger.csv read by the pack_side/ scripts, "
+    "and the digests recorded in pack_side/",
+    "the registry and table parity tests in pack_side/test_claim_recheck_audit.py",
+)
+
+KNOWN_HOLES: tuple[str, ...] = (
+    "no second, separate evaluator: split-record verification replays the "
+    "derivation through the same module that wrote it",
+    "no harness/ or Lean 4 rerun",
+    "no outside-repository or network check of the author-reported "
+    "commentary-only notes (C11-C19)",
+    "no external trust anchor beyond this repository's own git history and "
+    "pack_side/quiet_center_log.md",
+    "internal consistency only; the audit is not a certification",
+)
+
 PACK_SIDE = Path(__file__).resolve().parent
 REPO = PACK_SIDE.parent
 
@@ -63,6 +91,8 @@ __all__ = [
     "COMMENTARY_COMMAND",
     "EXECUTABLE",
     "FORMAT",
+    "KNOWN_HOLES",
+    "TRUSTED_BASE",
     "AuditError",
     "Claim",
     "Step",
@@ -107,6 +137,10 @@ class Claim:
     kind: str
     steps: tuple[Step, ...] = ()
     file_checks: tuple[tuple[str, str], ...] = ()
+    human_reviewed: bool = False
+
+    def human_reviewed_text(self) -> str:
+        return HUMAN_REVIEWED_YES if self.human_reviewed else HUMAN_REVIEWED_NO
 
     def command(self) -> str:
         if self.kind == COMMENTARY:
@@ -418,6 +452,8 @@ def check_registry(claims: Sequence[Claim], repo: Path = REPO) -> None:
             raise AuditError(f"{c.claim_id}: executable claim without a command. No partial result.")
         if c.kind == COMMENTARY and (c.steps or c.file_checks):
             raise AuditError(f"{c.claim_id}: commentary-only claim carries a command. No partial result.")
+        if not isinstance(c.human_reviewed, bool):
+            raise AuditError(f"{c.claim_id}: human_reviewed must be yes or no. No partial result.")
         if not (repo / c.source).is_file():
             raise AuditError(f"{c.claim_id}: source file {c.source} not found. No partial result.")
 
@@ -488,6 +524,7 @@ def _check_claim(c: Claim, repo: Path) -> dict[str, Any]:
         "summary": c.summary,
         "kind": c.kind,
         "command": c.command(),
+        "human_reviewed": c.human_reviewed_text(),
     }
     if c.kind == COMMENTARY:
         row["status"] = SKIPPED
@@ -525,11 +562,15 @@ def audit(claims: Sequence[Claim] = CLAIMS, repo: Path = REPO) -> dict[str, Any]
         "failed": sum(r["status"] == FAILED for r in rows),
         "commentary_only": sum(r["kind"] == COMMENTARY for r in rows),
         "skipped_unverified": sum(r["status"] == SKIPPED for r in rows),
+        "human_reviewed_yes": sum(c.human_reviewed is True for c in claims),
+        "human_reviewed_no": sum(c.human_reviewed is False for c in claims),
     }
     record = {
         "format": FORMAT,
         "ok": summary["failed"] == 0 and summary["executable_recheck"] > 0,
         "summary": summary,
+        "trusted_base": list(TRUSTED_BASE),
+        "known_holes": list(KNOWN_HOLES),
         "claims": rows,
     }
     record["audit_sha256"] = audit_digest(record)
@@ -544,9 +585,16 @@ def format_audit(record: dict[str, Any]) -> str:
         f"claims: {s['claims']}  executable-recheck: {s['executable_recheck']}  "
         f"passed: {s['passed']}  failed: {s['failed']}  "
         f"commentary-only: {s['commentary_only']}  skipped-unverified: {s['skipped_unverified']}",
+        f"human-reviewed: yes {s['human_reviewed_yes']}  no {s['human_reviewed_no']}",
     ]
+    lines.append("trusted base:")
+    lines.extend(f"  - {t}" for t in record["trusted_base"])
+    lines.append("known holes:")
+    lines.extend(f"  - {t}" for t in record["known_holes"])
     for r in record["claims"]:
-        lines.append(f"  {r['claim_id']}  {r['status']:<18}  {r['source']}")
+        lines.append(
+            f"  {r['claim_id']}  {r['status']:<18}  human-reviewed={r['human_reviewed']:<3}  {r['source']}"
+        )
         for p in r["problems"]:
             lines.append(f"      {p}")
     lines.append(f"audit sha256: {record['audit_sha256']}")
