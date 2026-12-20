@@ -64,11 +64,47 @@ NOT_CHECKED = "not-checked"
 HUMAN_REVIEWED_YES = "yes"
 HUMAN_REVIEWED_NO = "no"
 
+# Per-row verification profile, closed vocabularies.
+# checked_by: how the row's executable recheck is carried out.
+SELF_REPLAY = "self-replay"                # a pack_side/ script replayed through itself
+SEPARATE_VERIFIER = "separate-verifier"    # verify_split_record.py, sharing no code with the specializer
+CHECKED_BY_NONE = "none"                   # commentary-only; never rerun
+CHECKED_BY_VALUES = (SELF_REPLAY, SEPARATE_VERIFIER, CHECKED_BY_NONE)
+# reaches: how far the row's check reaches.
+CLAIM_OUTPUT = "claim-output"              # runs the claim's command and compares its own output
+SOURCE_NOTE = "source-note"                # also compares against prefixes recorded in a pack_side/ note
+REPO_NOTE_ONLY = "repo-note-only"          # only the local source note's text and sha256 are checked
+REACHES_VALUES = (CLAIM_OUTPUT, SOURCE_NOTE, REPO_NOTE_ONLY)
+
+PROFILES: dict[str, tuple[str, str]] = {
+    "C01": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C02": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C03": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C04": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C05": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C06": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C07": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C08": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C09": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C10": (SELF_REPLAY, CLAIM_OUTPUT),
+    "C11": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
+    "C12": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
+    "C13": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
+    "C14": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
+    "C15": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
+    "C16": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
+    "C17": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
+    "C18": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
+    "C19": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
+    "C20": (SEPARATE_VERIFIER, SOURCE_NOTE),
+    "C21": (SEPARATE_VERIFIER, SOURCE_NOTE),
+}
+
 TRUSTED_BASE: tuple[str, ...] = (
     "the local Python interpreter and its standard library",
     "the pack_side/ scripts invoked: residual_dual_order.py, "
     "residual_dual_specialize.py, residual_ledger.py, verify_split_record.py, "
-    "and claim_recheck_audit.py",
+    "statement_anchor_check.py, and claim_recheck_audit.py",
     "the checked-in recorded receipt file pack_side/receipts_v0_recorded.jsonl, "
     "the checked-in ledger harness/136/ledger.csv read by the pack_side/ scripts, "
     "and the digests recorded in pack_side/",
@@ -620,6 +656,57 @@ CLAIMS: tuple[Claim, ...] = (
 )
 
 
+def declared_checks(c: Claim) -> dict[str, int]:
+    """Count the checks a claim declares: exit codes, stdout markers, digests."""
+    exit_codes = len(c.steps)
+    markers = sum(len(s.stdout_markers) for s in c.steps)
+    digests = sum(s.stdout_sha256 is not None for s in c.steps) + sum(
+        s.file_sha256 is not None for s in c.steps
+    ) + len(c.file_checks)
+    return {
+        "exit_codes": exit_codes,
+        "markers": markers,
+        "digests": digests,
+        "content": markers + digests,
+    }
+
+
+def check_profiles(claims: Sequence[Claim], profiles: dict[str, tuple[str, str]]) -> None:
+    """Fail closed on a missing, invalid, or inconsistent verification profile."""
+    ids = {c.claim_id for c in claims}
+    missing = sorted(ids - set(profiles))
+    extra = sorted(set(profiles) - ids)
+    if missing or extra:
+        raise AuditError(
+            "verification profiles do not match the claim registry: missing %s, extra %s. "
+            "No partial result." % (missing, extra)
+        )
+    for c in claims:
+        prof = profiles[c.claim_id]
+        if not isinstance(prof, tuple) or len(prof) != 2:
+            raise AuditError(f"{c.claim_id}: verification profile must be (checked_by, reaches). No partial result.")
+        checked_by, reaches = prof
+        if checked_by not in CHECKED_BY_VALUES:
+            raise AuditError(f"{c.claim_id}: invalid checked_by {checked_by!r}. No partial result.")
+        if reaches not in REACHES_VALUES:
+            raise AuditError(f"{c.claim_id}: invalid reaches {reaches!r}. No partial result.")
+        if c.kind == EXECUTABLE:
+            if checked_by == CHECKED_BY_NONE:
+                raise AuditError(f"{c.claim_id}: executable-recheck with checked_by 'none'. No partial result.")
+            if reaches == REPO_NOTE_ONLY:
+                raise AuditError(f"{c.claim_id}: executable-recheck with reaches 'repo-note-only'. No partial result.")
+            if declared_checks(c)["content"] == 0:
+                raise AuditError(
+                    f"{c.claim_id}: executable-recheck declares no output marker or digest to compare "
+                    "(empty check). No partial result."
+                )
+        if c.kind == COMMENTARY:
+            if checked_by != CHECKED_BY_NONE:
+                raise AuditError(f"{c.claim_id}: commentary-only with checked_by {checked_by!r}. No partial result.")
+            if reaches != REPO_NOTE_ONLY:
+                raise AuditError(f"{c.claim_id}: commentary-only with reaches {reaches!r}. No partial result.")
+
+
 def check_registry(claims: Sequence[Claim], repo: Path = REPO) -> None:
     ids = [c.claim_id for c in claims]
     if len(ids) != len(set(ids)):
@@ -680,7 +767,7 @@ def _check_step(step: Step, cwd: Path, split: Path, problems: list[str]) -> dict
         proc = _run(args, cwd)
     except (OSError, subprocess.TimeoutExpired) as exc:
         problems.append(f"{step.display()}: could not run ({type(exc).__name__})")
-        return {"command": step.display(), "exit_code": None}
+        return {"command": step.display(), "exit_code": None, "compared": {"exit_codes": 0, "markers": 0, "digests": 0}}
     if proc.returncode != step.exit_code:
         problems.append(f"{step.display()}: exit {proc.returncode}, expected {step.exit_code}")
     for m in step.stdout_markers:
@@ -695,7 +782,17 @@ def _check_step(step: Step, cwd: Path, split: Path, problems: list[str]) -> dict
         got = _sha(split.read_bytes()) if split.is_file() else None
         if got != step.file_sha256:
             problems.append(f"{step.display()}: split file sha256 differs")
-    return {"command": step.display(), "exit_code": proc.returncode, "stdout_sha256": out_sha}
+    compared = {
+        "exit_codes": 1,
+        "markers": len(step.stdout_markers),
+        "digests": (step.stdout_sha256 is not None) + (step.file_sha256 is not None),
+    }
+    return {
+        "command": step.display(),
+        "exit_code": proc.returncode,
+        "stdout_sha256": out_sha,
+        "compared": compared,
+    }
 
 
 def _check_claim(c: Claim, repo: Path) -> dict[str, Any]:
@@ -732,6 +829,11 @@ def _check_claim(c: Claim, repo: Path) -> dict[str, Any]:
     if files:
         row["files"] = files
     row["problems"] = problems
+    row["_compared"] = {
+        "exit_codes": sum(r["compared"]["exit_codes"] for r in runs),
+        "markers": sum(r["compared"]["markers"] for r in runs),
+        "digests": sum(r["compared"]["digests"] for r in runs) + len(c.file_checks),
+    }
     return row
 
 
@@ -739,6 +841,7 @@ def audit(
     claims: Sequence[Claim] = CLAIMS,
     repo: Path = REPO,
     statements: Sequence[Any] | None = None,
+    profiles: dict[str, tuple[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Run every claim and return the audit record (including audit_sha256).
 
@@ -750,6 +853,9 @@ def audit(
     skipped-unverified. Nothing is repaired.
     """
     check_registry(claims, repo)
+    if profiles is None:
+        profiles = PROFILES
+    check_profiles(claims, profiles)
     import statement_anchor_check as sac
 
     if statements is None:
@@ -772,6 +878,32 @@ def audit(
             row["status"] = FAILED
             row["kill_status"] = FALSIFIED
             row["problems"] = list(row["problems"]) + ["statement: " + p for p in st["problems"]]
+    for row, c in zip(rows, claims):
+        checked_by, reaches = profiles[c.claim_id]
+        anchors_checked = len(statement_rows[row["claim_id"]]["anchors"])
+        if c.kind == COMMENTARY:
+            compared = {"exit_codes": 0, "markers": 0, "digests": 0}
+        else:
+            compared = row.pop("_compared")
+        content = compared["markers"] + compared["digests"]
+        checks_compared = compared["exit_codes"] + content
+        non_empty = c.kind == EXECUTABLE and compared["exit_codes"] > 0 and content > 0
+        row["profile"] = {
+            "checked_by": checked_by,
+            "reaches": reaches,
+            "non_empty": non_empty,
+            "checks_compared": checks_compared,
+            "exit_codes_compared": compared["exit_codes"],
+            "markers_compared": compared["markers"],
+            "digests_compared": compared["digests"],
+            "statement_anchors_checked": anchors_checked,
+        }
+        if c.kind == EXECUTABLE and not non_empty:
+            row["status"] = FAILED
+            row["kill_status"] = FALSIFIED
+            row["problems"] = list(row["problems"]) + [
+                "profile: executable-recheck compared no output marker or digest at run time (empty check)"
+            ]
     summary = {
         "claims": len(rows),
         "executable_recheck": sum(r["kind"] == EXECUTABLE for r in rows),
@@ -786,6 +918,18 @@ def audit(
         "kill_not_checked": sum(r["kill_status"] == NOT_CHECKED for r in rows),
         "statement_anchored": sum(r["statement"]["status"] == "anchored" for r in rows),
         "statement_drift": sum(r["statement"]["status"] == "drift" for r in rows),
+        "checked_by": {
+            v: sum(r["profile"]["checked_by"] == v for r in rows) for v in CHECKED_BY_VALUES
+        },
+        "reaches": {
+            v: sum(r["profile"]["reaches"] == v for r in rows) for v in REACHES_VALUES
+        },
+        "executable_non_empty": sum(
+            r["kind"] == EXECUTABLE and r["profile"]["non_empty"] for r in rows
+        ),
+        "executable_empty": sum(
+            r["kind"] == EXECUTABLE and not r["profile"]["non_empty"] for r in rows
+        ),
     }
     record = {
         "format": FORMAT,
@@ -811,6 +955,11 @@ def format_audit(record: dict[str, Any]) -> str:
         f"kill-condition status: not-yet-falsified {s['not_yet_falsified']}  "
         f"falsified {s['falsified']}  not-checked {s['kill_not_checked']}",
         f"statement anchors: anchored {s['statement_anchored']}  drift {s['statement_drift']}",
+        "verification profile: checked_by "
+        + "  ".join(f"{v} {s['checked_by'][v]}" for v in CHECKED_BY_VALUES)
+        + "; reaches "
+        + "  ".join(f"{v} {s['reaches'][v]}" for v in REACHES_VALUES)
+        + f"; executable non_empty {s['executable_non_empty']}  empty {s['executable_empty']}",
     ]
     lines.append("trusted base:")
     lines.extend(f"  - {t}" for t in record["trusted_base"])
@@ -819,7 +968,10 @@ def format_audit(record: dict[str, Any]) -> str:
     for r in record["claims"]:
         lines.append(
             f"  {r['claim_id']}  {r['status']:<18}  human-reviewed={r['human_reviewed']:<3}  "
-            f"kill={r['kill_status']:<17}  statement={r['statement']['status']:<8}  {r['source']}"
+            f"kill={r['kill_status']:<17}  statement={r['statement']['status']:<8}  "
+            f"checked_by={r['profile']['checked_by']}  reaches={r['profile']['reaches']}  "
+            f"non_empty={'yes' if r['profile']['non_empty'] else 'no'}  "
+            f"checks_compared={r['profile']['checks_compared']}  {r['source']}"
         )
         for p in r["problems"]:
             lines.append(f"      {p}")

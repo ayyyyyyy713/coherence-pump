@@ -214,7 +214,7 @@ class TestStatementTableParity(unittest.TestCase):
     def rows(self):
         text = (HERE / "claim_recheck_audit.md").read_text(encoding="utf-8")
         start = text.index("## Statement-vs-implementation separation check")
-        end = text.index("## Trusted base and known holes")
+        end = text.index("## Per-row verification profile")
         rows = []
         for line in text[start:end].splitlines():
             if line.startswith("| " + chr(96) + "C") and line[6:9] == chr(96) + " |":

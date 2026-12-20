@@ -34,7 +34,7 @@ Claim kinds: `executable-recheck` (a command in this repository reproduces the s
 
 **Kill condition.** Each row states the binary condition that flips it from `not-yet-falsified` to `falsified`. For an `executable-recheck` row, the condition is concrete: a command exits other than its expected exit code or cannot run, an expected output marker is missing, or a checked file digest differs. A passing rerun leaves the row `not-yet-falsified`; it does not show the claim can never be falsified. For a `commentary-only` row, no executable check exists yet, so the condition is marked `manual falsification only (no executable check)` and the row's kill status is `not-checked`. Every registered row must carry a non-empty kill condition; a missing or blank one fails closed with exit 1.
 
-**Runner.** `python3 claim_recheck_audit.py` reruns each `executable-recheck` claim, checks the exit code and every marker, checks file digests, marks each `commentary-only` row `skipped-unverified`, and prints the human-reviewed counts, the trusted base, the known holes, and one line per claim with its human-reviewed value. `--json` prints the audit record: format label, `ok`, summary counts (including `human_reviewed_yes`, `human_reviewed_no`, `not_yet_falsified`, `falsified` and `kill_not_checked`), `trusted_base`, `known_holes`, per-claim results (status, commands, exit codes, stdout digests, problems, `kill_condition`, `kill_status`, and `human_reviewed` as `yes` or `no`), and `audit_sha256` over the canonical JSON of the record without that field. Before it is hashed, each stdout has the repository root replaced by `<repo>` and the numbers on a `solver_ms` line (wall-clock timings) replaced by `<timing>`, so the record depends on neither the checkout location nor wall-clock time, and repeat runs are byte-identical. Exit 0 when every executable-recheck claim passes, 1 otherwise. An unknown claim kind, a duplicate claim ID, a missing source file, or a `human_reviewed` value that is not a yes/no bool fails closed with exit 1.
+**Runner.** `python3 claim_recheck_audit.py` reruns each `executable-recheck` claim, checks the exit code and every marker, checks file digests, marks each `commentary-only` row `skipped-unverified`, and prints the human-reviewed counts, the trusted base, the known holes, and one line per claim with its human-reviewed value. `--json` prints the audit record: format label, `ok`, summary counts (including `human_reviewed_yes`, `human_reviewed_no`, `not_yet_falsified`, `falsified`, `kill_not_checked`, `statement_anchored`, `statement_drift`, and the verification-profile counts `checked_by`, `reaches`, `executable_non_empty` and `executable_empty`), `trusted_base`, `known_holes`, per-claim results (status, commands, exit codes, stdout digests, problems, `kill_condition`, `kill_status`, `human_reviewed` as `yes` or `no`, the `statement` block (status, recorded and current source-note sha256, anchors, problems), and the `profile` block (`checked_by`, `reaches`, `non_empty`, `checks_compared`, the exit-code, marker and digest counts compared, and `statement_anchors_checked`)), and `audit_sha256` over the canonical JSON of the record without that field. Before it is hashed, each stdout has the repository root replaced by `<repo>` and the numbers on a `solver_ms` line (wall-clock timings) replaced by `<timing>`, so the record depends on neither the checkout location nor wall-clock time, and repeat runs are byte-identical. Exit 0 when every executable-recheck claim passes, 1 otherwise. An unknown claim kind, a duplicate claim ID, a missing source file, a `human_reviewed` value that is not a yes/no bool, or a missing, invalid, or inconsistent verification profile fails closed with exit 1.
 
 ## Statement-vs-implementation separation check
 
@@ -72,10 +72,56 @@ Nothing is repaired. A drifted row stays drifted until the source note and the r
 | `C17` | `pack_side/closed_structure_shared_residual.md` | `1b071723b063c0e0bc4ede115bb6d29f4f3f45847febc1c39f65085132ae611a` | `Closed-structure shared residual`; `Named adjacency only` |
 | `C18` | `pack_side/mnet_residual_note.md` | `3ba4ba7dd16cd7884f6e27fcba6fbf00dd40b58b0a0bb991cc920f7092469de7` | `Mnet residual note`; `standalone invariant record` |
 | `C19` | `pack_side/residual_packing_note.md` | `aa3531abce99621b670519532d09cd912648dd370ffd6fde02ad85c9bd1b3108` | `Residual-control packing` |
-| `C20` | `pack_side/quiet_center_log.md` | `bf2e824c21a3219b7b9a5abe35c47b65ef9e3bd7ad38960da83745497802f3a7` | `verify_split_record.py`; `residual_dual_specialize.py`; `six recorded receipts`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e` |
+| `C20` | `pack_side/quiet_center_log.md` | `38c79045e2e8c6d4c0d0dfa0240408998b3d4f976715b67ab3f65e6b0a3eedf3` | `verify_split_record.py`; `residual_dual_specialize.py`; `six recorded receipts`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e` |
 | `C21` | `pack_side/checked_negative_results.md` | `1c8d35bf113087361f1635015d278f4a6bd40b80bb01e95c17ac4b7246802c0d` | `N01`; `136 ledger`; `0087f84d3859`; `077ab07ebdf9`; `b4dc1c7b1154`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e`; `anchor: FAILED`; `verify_split_record.py`; `exit 1` |
 
 **Statement check.** From `pack_side/`, run `python3 statement_anchor_check.py` and `python3 statement_anchor_check.py --json`. The format label `pack-side.statement-anchor-check.v0` names the check's output only; it is not a schema. Exit 0 when every claim's statement is anchored, 1 otherwise.
+
+## Per-row verification profile
+
+Each audit row records how it was checked and how far the check reaches, so the known-holes list becomes a fact on every row, and a row whose command runs but checks nothing is not counted as checked. The profiles are held in `PROFILES` in `pack_side/claim_recheck_audit.py`; the table below repeats them, and a test checks that the two agree.
+
+Closed vocabulary for `checked_by`:
+
+- `self-replay`: the row reruns a `pack_side/` script through itself (the script that produced the result is the script that is rerun), with no second, separate evaluator;
+- `separate-verifier`: the row runs `pack_side/verify_split_record.py`, which shares no code with `residual_dual_specialize.py`;
+- `none`: no executable recheck; the row is `commentary-only` and is never rerun.
+
+Closed vocabulary for `reaches`:
+
+- `claim-output`: the check runs the claim's command and compares the claim's own output (exit code and output markers or digests);
+- `source-note`: the check also compares digests against the prefixes recorded in a `pack_side/` note, here `pack_side/quiet_center_log.md` (C20 against its own source note; C21, whose source note is `pack_side/checked_negative_results.md`, against the same recorded prefixes);
+- `repo-note-only`: nothing is rerun; only the local source note's text and sha256 are checked by the statement check, and nothing outside the repository is checked.
+
+`non_empty` is `yes` when the row's commands ran and compared at least one exit code and at least one output marker or digest; `checks_compared` counts the exit codes, output markers, and digests compared. For a `commentary-only` row, `non_empty` is `no` and `checks_compared` is 0, because no executable check runs; the row's `profile` block still records `statement_anchors_checked`, the number of statement anchors the statement check compared for that row.
+
+Each audit row carries a `profile` block with `checked_by`, `reaches`, `non_empty`, `checks_compared`, `exit_codes_compared`, `markers_compared`, `digests_compared`, and `statement_anchors_checked`. The summary and text output count rows by `checked_by` and by `reaches`, and count executable rows with `non_empty` yes and no.
+
+Fail closed: a claim without a profile, a profile for an unknown claim, a `checked_by` or `reaches` value outside the closed vocabularies, an `executable-recheck` row with `checked_by` `none` or `reaches` `repo-note-only`, a `commentary-only` row with `checked_by` other than `none` or `reaches` other than `repo-note-only`, and an `executable-recheck` row that declares no output marker or digest to compare, each stop the audit with exit 1 and no partial result. If an `executable-recheck` row compared no output marker or digest at run time, for example because its command could not run, the row is `failed` and its kill status is `falsified`. The profile does not change `human_reviewed` (0/21).
+
+| Claim | Checked by | Reaches | Non-empty | Checks compared |
+|---|---|---|---|---|
+| `C01` | `self-replay` | `claim-output` | yes | 7 |
+| `C02` | `self-replay` | `claim-output` | yes | 8 |
+| `C03` | `self-replay` | `claim-output` | yes | 10 |
+| `C04` | `self-replay` | `claim-output` | yes | 5 |
+| `C05` | `self-replay` | `claim-output` | yes | 11 |
+| `C06` | `self-replay` | `claim-output` | yes | 6 |
+| `C07` | `self-replay` | `claim-output` | yes | 7 |
+| `C08` | `self-replay` | `claim-output` | yes | 5 |
+| `C09` | `self-replay` | `claim-output` | yes | 6 |
+| `C10` | `self-replay` | `claim-output` | yes | 4 |
+| `C11` | `none` | `repo-note-only` | no | 0 |
+| `C12` | `none` | `repo-note-only` | no | 0 |
+| `C13` | `none` | `repo-note-only` | no | 0 |
+| `C14` | `none` | `repo-note-only` | no | 0 |
+| `C15` | `none` | `repo-note-only` | no | 0 |
+| `C16` | `none` | `repo-note-only` | no | 0 |
+| `C17` | `none` | `repo-note-only` | no | 0 |
+| `C18` | `none` | `repo-note-only` | no | 0 |
+| `C19` | `none` | `repo-note-only` | no | 0 |
+| `C20` | `separate-verifier` | `source-note` | yes | 6 |
+| `C21` | `separate-verifier` | `source-note` | yes | 6 |
 
 ## Trusted base and known holes
 
@@ -84,7 +130,7 @@ The audit record (`pack-side.claim-recheck-audit.v0`, a format label only, not a
 **Trusted base.**
 
 - the local Python interpreter and its standard library
-- the pack_side/ scripts invoked: residual_dual_order.py, residual_dual_specialize.py, residual_ledger.py, verify_split_record.py, and claim_recheck_audit.py
+- the pack_side/ scripts invoked: residual_dual_order.py, residual_dual_specialize.py, residual_ledger.py, verify_split_record.py, statement_anchor_check.py, and claim_recheck_audit.py
 - the checked-in recorded receipt file pack_side/receipts_v0_recorded.jsonl, the checked-in ledger harness/136/ledger.csv read by the pack_side/ scripts, and the digests recorded in pack_side/
 - the registry and table parity tests in pack_side/test_claim_recheck_audit.py
 
@@ -98,6 +144,6 @@ The audit record (`pack-side.claim-recheck-audit.v0`, a format label only, not a
 - statement anchors are recorded by hand in pack_side/statement_anchor_check.py; the check ties each summary to the text and sha256 of its source note in the same repository and git history, not to anything outside it
 - internal consistency only; the audit is not a certification
 
-**Re-check.** From `pack_side/`, run `python3 claim_recheck_audit.py` and `python3 claim_recheck_audit.py --json`, `python3 statement_anchor_check.py`, `python3 statement_anchor_check.py --json`, `python -m unittest test_claim_recheck_audit`, and `python -m unittest test_statement_anchor_check`.
+**Re-check.** From `pack_side/`, run `python3 claim_recheck_audit.py` and `python3 claim_recheck_audit.py --json`, `python3 statement_anchor_check.py`, `python3 statement_anchor_check.py --json`, `python -m unittest test_claim_recheck_audit`, `python -m unittest test_statement_anchor_check`, and `python -m unittest test_verification_profile`.
 
 **Status.** Pack-side utility and commentary. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
