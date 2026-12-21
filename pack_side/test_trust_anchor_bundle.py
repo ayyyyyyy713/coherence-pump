@@ -206,19 +206,32 @@ class TestInRepoRefusal(unittest.TestCase):
                 target.unlink()
 
     def test_no_bundle_committed_in_repo(self):
-        tracked = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True)
-        if tracked.returncode == 0:
-            for name in tracked.stdout.splitlines():
-                self.assertNotIn("trust-anchor-bundle", name)
-                self.assertNotIn("anchor_bundle", Path(name).name)
-        for p in (REPO / "pack_side").iterdir():
-            if p.is_file() and p.suffix == ".json":
-                try:
-                    data = json.loads(p.read_text(encoding="utf-8"))
-                except ValueError:
-                    continue
-                if isinstance(data, dict):
-                    self.assertNotEqual(data.get("format"), "pack-side.trust-anchor-bundle.v0", p.name)
+        # The utility and its tests are Python sources named *anchor_bundle.py;
+        # they are not bundles. A bundle is a data file.
+        sources = {"pack_side/trust_anchor_bundle.py", "pack_side/test_trust_anchor_bundle.py"}
+        tracked = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, text=True)
+        self.assertEqual(tracked.returncode, 0, tracked.stderr)
+        names = [n for n in tracked.stdout.split("\0") if n]
+        for src in sorted(sources):
+            self.assertIn(src, names)
+        for name in names:
+            if name in sources:
+                continue
+            self.assertNotIn("trust-anchor-bundle", name)
+            self.assertNotIn("anchor_bundle", Path(name).name)
+        # Any tracked file, or any file under pack_side/, that parses as JSON
+        # with the bundle format label is a committed bundle.
+        candidates = {REPO / n for n in names}
+        candidates.update(p for p in (REPO / "pack_side").rglob("*") if p.is_file())
+        for p in sorted(candidates):
+            if not p.is_file() or p.suffix in (".py", ".pyc"):
+                continue
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                continue
+            if isinstance(data, dict):
+                self.assertNotEqual(data.get("format"), tab.FORMAT, p.relative_to(REPO).as_posix())
 
 
 class TestIsolation(unittest.TestCase):
