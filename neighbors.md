@@ -240,7 +240,7 @@ This rule now lives in vocabulary_overlay.md as L1 (overlay hygiene). The number
 
 **Loop:** Abstract graph algorithm with specification → cut against shared graph representations via adaptors and refinement → residual efficient imperative implementation → re-checked by Isabelle/HOL and exported as generated code, with human / LLM / collaborative provenance labels kept.
 
-**mbcad reading:** Pack-side example of kernel-checked, provenance-labelled algorithm infrastructure. “Human / LLM / collaborative” can be named as commentary tokens on an existing receipt, as with the Core / Frontier split in neighbor 13 (archived; see archive/neighbors-cut-2026-12-16.md). No import path into the energy-sheet stepper.
+**mbcad reading:** Pack-side example of kernel-checked, provenance-labelled algorithm infrastructure. “Human / LLM / collaborative” can be named as commentary tokens on an existing receipt; no receipt key is read or extended, as with the Core / Frontier split in neighbor 13 (archived; see archive/neighbors-cut-2026-12-16.md). No import path into the energy-sheet stepper.
 
 **Status:** formal-methods neighbor (Isabelle/HOL verified algorithm library). Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
 
