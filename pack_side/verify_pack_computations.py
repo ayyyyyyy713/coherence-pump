@@ -7,7 +7,10 @@ with the anchors the claim-to-recheck audit states:
 
 * (a) orbit closure of residual_dual_order.py: the five worked examples and
   the fail-closed demo, recomputed with Floyd's tortoise-and-hare cycle
-  detection and step functions written separately here;
+  detection and step functions written separately here; and the step-limit
+  independence record printed by residual_dual_order.py
+  --step-limit-independence --json, recomputed with the same separate Floyd
+  cycle detection;
 * (b) the 97-row summary of residual_ledger.py, recounted from
   harness/136/ledger.csv with stdlib csv;
 * (c) the non-split specialization outputs of residual_dual_specialize.py on
@@ -871,6 +874,151 @@ def check_specialize(pack_side: Path = HERE, ledger: Path = LEDGER,
 
 
 # ---------------------------------------------------------------------------
+# (a2) Step-limit independence, recomputed with Floyd's method
+# ---------------------------------------------------------------------------
+
+STEP_LIMIT_FORMAT = "pack-side.step-limit-independence.v0"
+STEP_LIMIT_CEILING = 1000
+
+
+def floyd_closure(start: Any, step: Callable[[Any], Any]) -> tuple[int, int]:
+    """(preperiod, period) by Floyd's tortoise and hare, with no step limit.
+
+    Written separately from floyd_orbit so the step-limit sweep does not
+    depend on a budget parameter.
+    """
+    tortoise, hare = step(start), step(step(start))
+    while tortoise != hare:
+        tortoise = step(tortoise)
+        hare = step(step(hare))
+    preperiod = 0
+    tortoise = start
+    while tortoise != hare:
+        tortoise = step(tortoise)
+        hare = step(hare)
+        preperiod += 1
+    period = 1
+    hare = step(tortoise)
+    while tortoise != hare:
+        hare = step(hare)
+        period += 1
+    return preperiod, period
+
+
+def floyd_budget_run(start: Any, step: Callable[[Any], Any], max_steps: int) -> dict[str, Any]:
+    """One budgeted run, judged by Floyd's method.
+
+    The run closes within max_steps exactly when preperiod + period <=
+    max_steps. Otherwise it stops at the limit without an observed repeat,
+    which is reported as not_closed_within_budget, never as non-closure.
+    """
+    preperiod, period = floyd_closure(start, step)
+    if preperiod + period <= max_steps:
+        states: list[Any] = [start]
+        x = start
+        for _ in range(preperiod + period - 1):
+            x = step(x)
+            states.append(x)
+        return {
+            "max_steps": max_steps,
+            "closed": True,
+            "status": "closed",
+            "budget_exhausted": False,
+            "steps_taken": preperiod + period,
+            "preperiod": preperiod,
+            "period": period,
+            "orbit_sha256": sha_obj(states),
+        }
+    return {
+        "max_steps": max_steps,
+        "closed": False,
+        "status": "not_closed_within_budget",
+        "budget_exhausted": True,
+        "steps_taken": max_steps,
+        "preperiod": None,
+        "period": None,
+        "orbit_sha256": None,
+    }
+
+
+def step_limits_above(minimum: int) -> list[int]:
+    out: list[int] = []
+    for value in (minimum, 2 * minimum, max(16, 4 * minimum), STEP_LIMIT_CEILING):
+        if value >= minimum and value not in out:
+            out.append(value)
+    return out
+
+
+def recompute_step_limit_record() -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for name, start, step, mu, lam in ORDER_EXAMPLES:
+        preperiod, period = floyd_closure(start, step)
+        minimum = preperiod + period
+        below = floyd_budget_run(start, step, minimum - 1)
+        runs = [floyd_budget_run(start, step, limit) for limit in step_limits_above(minimum)]
+        ref = (runs[0]["preperiod"], runs[0]["period"], runs[0]["orbit_sha256"])
+        out[name] = {
+            "claim_pair": (mu, lam),
+            "preperiod": preperiod,
+            "period": period,
+            "min_closing_steps": minimum,
+            "below_min": {k: below[k] for k in (
+                "max_steps", "closed", "status", "budget_exhausted", "steps_taken",
+                "preperiod", "period")},
+            "at_min_closes": floyd_budget_run(start, step, minimum)["closed"],
+            "runs": runs,
+            "invariant": all(
+                run["closed"] and (run["preperiod"], run["period"], run["orbit_sha256"]) == ref
+                for run in runs
+            ),
+            "orbit_sha256": ref[2],
+        }
+        out[name]["ok"] = bool(
+            (preperiod, period) == (mu, lam)
+            and not below["closed"]
+            and below["status"] == "not_closed_within_budget"
+            and out[name]["at_min_closes"]
+            and out[name]["invariant"]
+        )
+    return out
+
+
+def check_step_limit_independence(pack_side: Path = HERE) -> Checks:
+    ch = Checks("order")
+    code, out = run_target(("residual_dual_order.py", "--step-limit-independence", "--json"), pack_side)
+    ch.expect("C01", "step-limit independence: residual_dual_order.py exit code", code, 0)
+    try:
+        printed = json.loads(out)
+    except ValueError:
+        ch.fail("C01", "step-limit independence: printed record is JSON", "not valid JSON")
+        return ch
+    if not isinstance(printed, dict) or not isinstance(printed.get("examples"), list):
+        ch.fail("C01", "step-limit independence: printed record shape", "unexpected shape")
+        return ch
+    ch.expect("C01", "step-limit independence: printed format label",
+              printed.get("format"), STEP_LIMIT_FORMAT)
+    ch.expect("C01", "step-limit independence: printed record ok", printed.get("ok"), True)
+    rows = {}
+    for row in printed["examples"]:
+        if isinstance(row, dict) and isinstance(row.get("name"), str):
+            rows[row["name"]] = row
+    own = recompute_step_limit_record()
+    ch.expect("C01", "step-limit independence: printed example names",
+              sorted(rows), sorted(own))
+    for name, mine in own.items():
+        ch.expect("C01", name + ": step-limit independence recomputed record ok", mine["ok"], True)
+        row = rows.get(name)
+        if row is None:
+            ch.fail("C01", name + ": step-limit independence row printed", "row missing")
+            continue
+        for key in ("preperiod", "period", "min_closing_steps", "below_min", "at_min_closes",
+                    "runs", "invariant", "orbit_sha256", "ok"):
+            ch.expect("C01", name + ": step-limit independence printed " + key + " equals recomputed",
+                      row.get(key), mine[key])
+    return ch
+
+
+# ---------------------------------------------------------------------------
 # Record and CLI
 # ---------------------------------------------------------------------------
 
@@ -879,7 +1027,9 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
            receipts: Path = RECEIPTS) -> dict[str, Any]:
     results: list[Checks] = []
     if "order" in sections:
-        results.append(check_order(pack_side))
+        order = check_order(pack_side)
+        order.items.extend(check_step_limit_independence(pack_side).items)
+        results.append(order)
     if "ledger" in sections:
         results.append(check_ledger(pack_side, ledger))
     if "specialize" in sections:

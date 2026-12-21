@@ -12,6 +12,18 @@ Scope
 * Fail-closed: if ``max_steps`` rule applications do not reach a repeated
   state, the result is ``closed=False`` with ``period=None`` (the analogue of
   the empty return). The function never guesses a period.
+* Budget status: such a result also carries ``status="not_closed_within_budget"``
+  and ``budget_exhausted=True``. It says only that no repeat was observed
+  within the step limit. It is never a statement that the orbit does not
+  close. A closed result carries ``status="closed"``.
+
+Step-limit independence
+-----------------------
+``python residual_dual_order.py --step-limit-independence`` (optionally
+``--json``) records, for every worked example, the smallest step limit at
+which the orbit closes and re-runs the orbit at larger limits. Above that
+limit, (preperiod, period) and the digest of the closure orbit must not
+change.
 
 Dual readings (row L6)
 ----------------------
@@ -27,6 +39,9 @@ Run ``python residual_dual_order.py`` to print the worked examples.
 
 from __future__ import annotations
 
+import hashlib
+import json
+import sys
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Callable, Hashable
@@ -41,10 +56,26 @@ __all__ = [
     "return_word",
     "Example",
     "EXAMPLES",
+    "STATUS_CLOSED",
+    "STATUS_NOT_CLOSED_WITHIN_BUDGET",
+    "STATUS_NOT_CLOSED",
+    "STEP_LIMIT_FORMAT",
+    "closure_orbit",
+    "orbit_digest",
+    "step_limit_independence",
 ]
 
 DEFAULT_MAX_STEPS = 1_000_000
 DEFAULT_CYCLE_KEEP = 64
+
+STATUS_CLOSED = "closed"
+STATUS_NOT_CLOSED_WITHIN_BUDGET = "not_closed_within_budget"
+# Reserved for a structural non-closure result. residual_dual_order never
+# returns it: a finite step limit cannot show that an orbit never repeats.
+STATUS_NOT_CLOSED = "not_closed"
+
+STEP_LIMIT_FORMAT = "pack-side.step-limit-independence.v0"
+STEP_LIMIT_CEILING = 1000
 
 
 # ---------------------------------------------------------------------------
@@ -94,6 +125,12 @@ class OrbitResult:
     dual: output of dual_map, or None (also None when not closed).
     closed: True only if a repeated state was actually observed.
     steps: number of rule applications performed.
+    status: "closed" when a repeated state was observed, otherwise
+        "not_closed_within_budget". "not_closed" is never returned.
+    budget_exhausted: True only when the step limit was reached without a
+        repeated state.
+    steps_taken: same number as steps, named for the budget record.
+    max_steps: the step limit the run was given.
     """
 
     preperiod: int | None
@@ -102,6 +139,10 @@ class OrbitResult:
     dual: Any
     closed: bool
     steps: int
+    status: str = ""
+    budget_exhausted: bool = False
+    steps_taken: int = 0
+    max_steps: int = DEFAULT_MAX_STEPS
 
 
 def residual_dual_order(
@@ -146,10 +187,18 @@ def residual_dual_order(
             trace = Trace(states=tuple(order), preperiod=mu, period=lam)
             cycle: tuple | int = trace.states[mu:] if lam <= cycle_keep else lam
             dual = dual_map(trace) if dual_map is not None else None
-            return OrbitResult(mu, lam, cycle, dual, True, steps)
+            return OrbitResult(
+                mu, lam, cycle, dual, True, steps,
+                status=STATUS_CLOSED, budget_exhausted=False,
+                steps_taken=steps, max_steps=max_steps,
+            )
         seen[state] = steps
         order.append(state)
-    return OrbitResult(None, None, None, None, False, steps)
+    return OrbitResult(
+        None, None, None, None, False, steps,
+        status=STATUS_NOT_CLOSED_WITHIN_BUDGET, budget_exhausted=True,
+        steps_taken=steps, max_steps=max_steps,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -289,7 +338,173 @@ EXAMPLES: tuple[Example, ...] = (
 )
 
 
-def _main() -> None:
+# ---------------------------------------------------------------------------
+# Step-limit independence record
+# ---------------------------------------------------------------------------
+
+
+def closure_orbit(config: Any, rule: Callable[[Any], Any], max_steps: int) -> tuple | None:
+    """Distinct states in visit order (tail, then one cycle), or None.
+
+    None is returned when no repeated state is observed within max_steps.
+    The start state is first. The last entry is the state visited just before
+    the first repeat.
+    """
+    if not isinstance(max_steps, int) or isinstance(max_steps, bool) or max_steps < 0:
+        raise ValueError("max_steps must be a non-negative int")
+    state = freeze(config)
+    seen = {state}
+    order = [state]
+    steps = 0
+    while steps < max_steps:
+        state = freeze(rule(state))
+        steps += 1
+        if state in seen:
+            return tuple(order)
+        seen.add(state)
+        order.append(state)
+    return None
+
+
+def _plain(x: Any) -> Any:
+    if isinstance(x, tuple):
+        return [_plain(v) for v in x]
+    if isinstance(x, frozenset):
+        return sorted((_plain(v) for v in x), key=lambda v: json.dumps(v, sort_keys=True))
+    if isinstance(x, (str, int, float, bool)) or x is None:
+        return x
+    return repr(x)
+
+
+def orbit_digest(states: tuple) -> str:
+    """SHA-256 of the canonical JSON of the closure orbit."""
+    payload = json.dumps(_plain(tuple(states)), sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(payload.encode("ascii")).hexdigest()
+
+
+def sweep_limits(min_steps: int) -> tuple[int, ...]:
+    """The closing limit, then the larger limits 2x, max(16, 4x), and 1000."""
+    out: list[int] = []
+    for value in (min_steps, 2 * min_steps, max(16, 4 * min_steps), STEP_LIMIT_CEILING):
+        if value >= min_steps and value not in out:
+            out.append(value)
+    return tuple(out)
+
+
+def _budget_view(r: OrbitResult) -> dict[str, Any]:
+    return {
+        "max_steps": r.max_steps,
+        "closed": r.closed,
+        "status": r.status,
+        "budget_exhausted": r.budget_exhausted,
+        "steps_taken": r.steps_taken,
+        "preperiod": r.preperiod,
+        "period": r.period,
+    }
+
+
+def step_limit_independence(examples: tuple[Example, ...] = EXAMPLES) -> dict[str, Any]:
+    """Deterministic step-limit independence record for the worked examples."""
+    rows: list[dict[str, Any]] = []
+    for ex in examples:
+        full = residual_dual_order(ex.config, ex.rule)
+        row: dict[str, Any] = {"name": ex.name}
+        if not full.closed:
+            row["ok"] = False
+            row["problem"] = "example does not close at the default step limit"
+            rows.append(row)
+            continue
+        minimum = full.preperiod + full.period
+        below = residual_dual_order(ex.config, ex.rule, max_steps=minimum - 1)
+        at_min = residual_dual_order(ex.config, ex.rule, max_steps=minimum)
+        runs = []
+        for limit in sweep_limits(minimum):
+            r = residual_dual_order(ex.config, ex.rule, max_steps=limit)
+            orbit = closure_orbit(ex.config, ex.rule, limit)
+            runs.append({
+                "max_steps": limit,
+                "closed": r.closed,
+                "status": r.status,
+                "budget_exhausted": r.budget_exhausted,
+                "steps_taken": r.steps_taken,
+                "preperiod": r.preperiod,
+                "period": r.period,
+                "orbit_sha256": None if orbit is None else orbit_digest(orbit),
+            })
+        reference = (runs[0]["preperiod"], runs[0]["period"], runs[0]["orbit_sha256"])
+        invariant = all(
+            run["closed"] and (run["preperiod"], run["period"], run["orbit_sha256"]) == reference
+            for run in runs
+        )
+        below_ok = (
+            not below.closed
+            and below.status == STATUS_NOT_CLOSED_WITHIN_BUDGET
+            and below.budget_exhausted
+            and below.steps_taken == minimum - 1
+        )
+        min_ok = at_min.closed and at_min.status == STATUS_CLOSED and at_min.steps_taken == minimum
+        row.update({
+            "preperiod": full.preperiod,
+            "period": full.period,
+            "min_closing_steps": minimum,
+            "below_min": _budget_view(below),
+            "at_min_closes": bool(min_ok),
+            "runs": runs,
+            "invariant": invariant,
+            "orbit_sha256": reference[2],
+            "ok": bool(below_ok and min_ok and invariant and reference[2] is not None),
+        })
+        rows.append(row)
+    return {
+        "format": STEP_LIMIT_FORMAT,
+        "format_note": "format label only, not a schema; schema remains mbcad.receipt.v0",
+        "ok": bool(rows) and all(row["ok"] for row in rows),
+        "examples": rows,
+    }
+
+
+def format_step_limit_record(rec: dict[str, Any]) -> str:
+    lines = [
+        "step-limit independence (%s; format label only, not a schema; schema remains mbcad.receipt.v0)"
+        % rec["format"],
+        "ok: %s" % rec["ok"],
+    ]
+    for row in rec["examples"]:
+        if "min_closing_steps" not in row:
+            lines.append("- %s: %s" % (row["name"], row.get("problem")))
+            continue
+        below = row["below_min"]
+        lines.append("- %s" % row["name"])
+        lines.append(
+            "    preperiod=%s period=%s min_closing_steps=%s"
+            % (row["preperiod"], row["period"], row["min_closing_steps"])
+        )
+        lines.append(
+            "    max_steps=%s: closed=%s status=%s budget_exhausted=%s"
+            % (below["max_steps"], below["closed"], below["status"], below["budget_exhausted"])
+        )
+        lines.append(
+            "    limits=%s invariant=%s orbit_sha256=%s"
+            % (",".join(str(run["max_steps"]) for run in row["runs"]), row["invariant"], row["orbit_sha256"])
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args:
+        as_json = "--json" in args
+        rest = [a for a in args if a != "--json"]
+        if rest != ["--step-limit-independence"]:
+            print("usage: residual_dual_order.py [--step-limit-independence [--json]]", file=sys.stderr)
+            return 2
+        rec = step_limit_independence()
+        if as_json:
+            json.dump(rec, sys.stdout, indent=2, sort_keys=True)
+            sys.stdout.write("\n")
+        else:
+            sys.stdout.write(format_step_limit_record(rec))
+        return 0 if rec["ok"] else 1
     print("residual_dual_order examples (pack-side; dual = re-description, row L6)")
     for ex in EXAMPLES:
         r = residual_dual_order(ex.config, ex.rule, ex.dual_map)
@@ -299,8 +514,9 @@ def _main() -> None:
         print(f"    cycle={r.cycle}")
         print(f"    dual={r.dual}")
     r = residual_dual_order((7,), bulgarian_step, max_steps=2)
-    print(f"- fail-closed demo (max_steps=2): closed={r.closed} period={r.period}")
+    print(f"- fail-closed demo (max_steps=2): closed={r.closed} period={r.period} status={r.status}")
+    return 0
 
 
 if __name__ == "__main__":
-    _main()
+    sys.exit(_main())

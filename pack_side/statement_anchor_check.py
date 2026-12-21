@@ -61,7 +61,7 @@ class StatementAnchor:
 STATEMENTS: tuple[StatementAnchor, ...] = (
     StatementAnchor(
         "C01", "pack_side/residual_dual_order_note.md",
-        "cbf6aea27af9d972b7101c5f5c630005be280bf5f2a3c82364368385e8d7c657",
+        "450e2659b7d64b039d8a38d474976847443a774dda033d31eeb2eb411b91a82c",
         ("(3,2,1)", "| 3 | 1 |", "| 3 | 4 |", "| 0 | 162 |", "| 0 | 5 |", "| 5 | 1 |",
          "closed=False", "period=None"),
     ),
@@ -164,13 +164,13 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "68f1b9570435443df3027f5794189c72e8e4b155248abe9244813a12d5afdd3c",
+        "3ab5100c785189339f72493a978def6f5ecaa30be4bf46530a4bab9be520901e",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
     StatementAnchor(
         "C21", "pack_side/checked_negative_results.md",
-        "1c8d35bf113087361f1635015d278f4a6bd40b80bb01e95c17ac4b7246802c0d",
+        "049106ff54873590339e8e93a1d5f2f4aa2166294ad207afb22583a418d43acd",
         ("N01", "136 ledger", "0087f84d3859", "077ab07ebdf9", "b4dc1c7b1154", "8ba86b36b2bd",
          "214f241b748b", "71ec6117d24e", "anchor: FAILED", "verify_split_record.py",
          "exit 1"),
