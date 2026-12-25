@@ -13,6 +13,9 @@ with the anchors the claim-to-recheck audit states:
   cycle detection;
 * (b) the 97-row summary of residual_ledger.py, recounted from
   harness/136/ledger.csv with stdlib csv;
+* (d) the open-row residual structure of open_row_residual_structure.py: the
+  open rows of the 136 ledger under the ledger spec, partitioned by family
+  and by clause reachability, recomputed from the CSV;
 * (c) the non-split specialization outputs of residual_dual_specialize.py on
   the 136 ledger and on the six recorded receipts, with and without a dynamic
   field, and the split-record digests, re-evaluated from the hashed rule-set
@@ -1018,6 +1021,185 @@ def check_step_limit_independence(pack_side: Path = HERE) -> Checks:
     return ch
 
 
+
+# ---------------------------------------------------------------------------
+# (d) Open-row residual structure, recomputed from the CSV and the ledger spec
+# ---------------------------------------------------------------------------
+
+OPEN_ROW_FORMAT = "pack-side.open-row-residual-structure.v0"
+OPEN_ROW_BOUND = 100000
+OPEN_ROW_DETECTORS = ("det_binary", "det_local", "det_pair", "det_affine", "det_resolution")
+
+
+def _median_exact(values: list[int]) -> Any:
+    ordered = sorted(values)
+    n = len(ordered)
+    if n % 2:
+        return ordered[n // 2]
+    total = ordered[n // 2 - 1] + ordered[n // 2]
+    return total // 2 if total % 2 == 0 else total / 2
+
+
+def _fraction_text(num: int, den: int) -> str:
+    a, b = num, den
+    while b:
+        a, b = b, a % b
+    return "%d/%d" % (num // a, den // a)
+
+
+def _count_text(values: list[Any]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for v in values:
+        out[str(v)] = out.get(str(v), 0) + 1
+    return {k: out[k] for k in sorted(out)}
+
+
+def recompute_open_rows(ledger: Path = LEDGER) -> dict[str, Any]:
+    """Open rows of the ledger under the ledger spec, partitioned independently."""
+    rows = read_ledger(ledger)
+    records = ledger_inputs(rows)
+    res = evaluate(records, LEDGER_SPEC, ())
+    open_keys = sorted(e["key"] for e in res["residual"] if e["state"] == "open")
+    residual_by_key = {e["key"]: e for e in res["residual"]}
+    by_key = {r["instance"]: r for r in rows}
+    names = [c["name"] for c in LEDGER_SPEC["clauses"]]
+    steps = {s["key"]: s for s in res["steps"]}
+    open_rows = []
+    for key in open_keys:
+        r = by_key[key]
+        values = {c["name"]: c["value"] for c in steps[key]["clauses"]}
+        e = residual_by_key[key]
+        open_rows.append({
+            "instance": key,
+            "family": r["family"],
+            "path": r["path"],
+            "fallback_charge": r["fallback_charge"],
+            "charge_over_bound": _fraction_text(r["fallback_charge"], OPEN_ROW_BOUND),
+            "oracle": r["oracle"],
+            "agree": r["agree"],
+            "status": r["status"],
+            "detectors": {d: r[d] for d in OPEN_ROW_DETECTORS},
+            "residual_program": {"pending": list(e["pending"]), "then": e["then"]},
+            "clause_values": values,
+            "reachability_signature": [values[n] for n in names],
+        })
+    families = []
+    for fam in sorted({r["family"] for r in open_rows}):
+        members = [r for r in open_rows if r["family"] == fam]
+        charges = [r["fallback_charge"] for r in members]
+        families.append({
+            "family": fam,
+            "open_rows": len(members),
+            "charge_min": min(charges),
+            "charge_median": _median_exact(charges),
+            "charge_max": max(charges),
+            "charge_sum": sum(charges),
+            "charge_over_bound_min": _fraction_text(min(charges), OPEN_ROW_BOUND),
+            "charge_over_bound_max": _fraction_text(max(charges), OPEN_ROW_BOUND),
+            "path": _count_text([r["path"] for r in members]),
+            "status": _count_text([r["status"] for r in members]),
+            "oracle": _count_text([r["oracle"] for r in members]),
+            "agree": _count_text([r["agree"] for r in members]),
+            "detector_hits": {d: sum(r["detectors"][d] for r in members) for d in OPEN_ROW_DETECTORS},
+            "instances": [r["instance"] for r in members],
+        })
+    reach = []
+    for n in names:
+        if n in res["shadowed"]:
+            kind = "shadowed"
+        elif n in res["unmatched"]:
+            kind = "unmatched"
+        else:
+            kind = "decides-other-rows"
+        reach.append({
+            "clause": n,
+            "specializer_residual": kind,
+            "on_open_rows": _count_text([r["clause_values"][n] for r in open_rows]),
+        })
+    signatures = []
+    for sig in sorted({tuple(r["reachability_signature"]) for r in open_rows}):
+        members = [r for r in open_rows if tuple(r["reachability_signature"]) == sig]
+        shared: dict[str, Any] = {}
+        for field in ("path", "status", "agree"):
+            vals = sorted({str(r[field]) for r in members})
+            if len(vals) == 1:
+                shared[field] = vals[0]
+        if all(r["detectors"][d] == 0 for r in members for d in OPEN_ROW_DETECTORS):
+            shared["detectors"] = "all zero"
+        charges = [r["fallback_charge"] for r in members]
+        signatures.append({
+            "signature": dict(zip(names, sig)),
+            "open_rows": len(members),
+            "families": _count_text([r["family"] for r in members]),
+            "fields_same_on_every_row": shared,
+            "charge_min": min(charges),
+            "charge_max": max(charges),
+            "charge_above_bound_on_every_row": all(c > OPEN_ROW_BOUND for c in charges),
+            "empty_residual_program_on_every_row": all(
+                r["residual_program"] == {"pending": [], "then": None} for r in members),
+        })
+    return {
+        "format": OPEN_ROW_FORMAT,
+        "ok": True,
+        "declared_bound": OPEN_ROW_BOUND,
+        "rows": res["n_rows"],
+        "closed": res["n_closed"],
+        "held": res["n_held"],
+        "open": res["n_open"],
+        "open_charge_sum": sum(r["fallback_charge"] for r in open_rows),
+        "specializer_residual": {"shadowed": list(res["shadowed"]), "unmatched": list(res["unmatched"])},
+        "families": families,
+        "clause_reachability": reach,
+        "reachability_signatures": signatures,
+        "open_rows": open_rows,
+    }
+
+
+OPEN_ROW_RECORDED_FAMILIES = {
+    "mod3-tseitin/unbalanced": 4,
+    "random3sat/4.26": 22,
+    "suffix/drop-clause": 10,
+    "suffix/flip-literal": 10,
+    "suffix/rename-to-fresh": 10,
+}
+
+
+def check_open_rows(pack_side: Path = HERE, ledger: Path = LEDGER) -> Checks:
+    ch = Checks("open-rows")
+    try:
+        mine = recompute_open_rows(ledger)
+    except PackVerifyError as exc:
+        ch.fail("C22", "ledger readable", str(exc))
+        return ch
+    ch.expect("C22", "recomputed open rows", mine["open"], 56)
+    ch.expect("C22", "recomputed rows, closed, held", (mine["rows"], mine["closed"], mine["held"]),
+              (97, 41, 0))
+    ch.expect("C22", "recomputed open rows by family",
+              {f["family"]: f["open_rows"] for f in mine["families"]}, OPEN_ROW_RECORDED_FAMILIES)
+    ch.expect("C22", "recomputed open charge sum", mine["open_charge_sum"], 240898596)
+    code, out = run_target(("open_row_residual_structure.py", "--json"), pack_side)
+    ch.expect("C22", "open_row_residual_structure.py exit code", code, 0)
+    try:
+        printed = json.loads(out)
+    except ValueError:
+        ch.fail("C22", "printed record is JSON", "not valid JSON")
+        return ch
+    if not isinstance(printed, dict):
+        ch.fail("C22", "printed record shape", "unexpected shape")
+        return ch
+    for key in ("format", "ok", "declared_bound", "rows", "closed", "held", "open",
+                "open_charge_sum", "specializer_residual", "families", "clause_reachability",
+                "reachability_signatures", "open_rows"):
+        ch.expect("C22", "printed " + key + " equals recomputed", printed.get(key), mine[key])
+    code, text = run_target(("open_row_residual_structure.py",), pack_side)
+    ch.expect("C22", "open_row_residual_structure.py text exit code", code, 0)
+    ch.expect("C22", "text report states rows and open count",
+              "rows: 97  closed: 41  held: 0  open: 56" in text, True)
+    for fam, n in OPEN_ROW_RECORDED_FAMILIES.items():
+        ch.expect("C22", "text report lists family " + fam,
+                  any(line.strip().startswith(fam + "  %d  " % n) for line in text.splitlines()), True)
+    return ch
+
 # ---------------------------------------------------------------------------
 # Record and CLI
 # ---------------------------------------------------------------------------
@@ -1034,6 +1216,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_ledger(pack_side, ledger))
     if "specialize" in sections:
         results.append(check_specialize(pack_side, ledger, receipts))
+    if "open-rows" in sections:
+        results.append(check_open_rows(pack_side, ledger))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -1096,7 +1280,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     g.add_argument("--ledger", action="store_true", help="97-row summary of residual_ledger.py")
     g.add_argument("--specialize", action="store_true",
                    help="specialization outputs of residual_dual_specialize.py")
-    g.add_argument("--all", action="store_true", help="all three (default)")
+    g.add_argument("--open-rows", action="store_true",
+                   help="open-row residual structure of open_row_residual_structure.py")
+    g.add_argument("--all", action="store_true", help="all four (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -1105,8 +1291,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["ledger"]
     elif args.specialize:
         sections = ["specialize"]
+    elif args.open_rows:
+        sections = ["open-rows"]
     else:
-        sections = ["order", "ledger", "specialize"]
+        sections = ["order", "ledger", "specialize", "open-rows"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)

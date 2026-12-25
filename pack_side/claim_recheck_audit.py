@@ -98,6 +98,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C19": (CHECKED_BY_NONE, REPO_NOTE_ONLY),
     "C20": (SEPARATE_VERIFIER, SOURCE_NOTE),
     "C21": (SEPARATE_VERIFIER, SOURCE_NOTE),
+    "C22": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -659,6 +660,38 @@ CLAIMS: tuple[Claim, ...] = (
             "otherwise not-yet-falsified"
         ),
     ),
+    Claim(
+        "C22",
+        "pack_side/open_row_residual_structure_note.md",
+        "The 56 open rows of the 136 ledger (97 rows, 41 closed) split by "
+        "family into mod3-tseitin/unbalanced 4, random3sat/4.26 22, "
+        "suffix/drop-clause 10, suffix/flip-literal 10, suffix/rename-to-fresh "
+        "10, with open charge sum 240898596; every clause of the declared rule "
+        "set is false on every open row, so all 56 share one reachability "
+        "signature and each has an empty residual program.",
+        EXECUTABLE,
+        (
+            Step(
+                ("open_row_residual_structure.py",),
+                0,
+                (
+                    "rows: 97  closed: 41  held: 0  open: 56",
+                    "open charge sum: 240898596",
+                    "mod3-tseitin/unbalanced  4  127981  155761  1593607",
+                    "random3sat/4.26  22  102905  2751055.5  102030113",
+                    "suffix/drop-clause  10  156292  441800  3763043",
+                    "suffix/flip-literal  10  156292  441800  3779737",
+                    "suffix/rename-to-fresh  10  156292  441800  3750003",
+                    "empty residual program on every row: True",
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 open_row_residual_structure.py: exit code is "
+            "not 0, the command cannot run, stdout lacks any of the 8 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
 )
 
 
@@ -854,6 +887,7 @@ SEPARATE_PACK_CLAIMS = {
     "C08": "specialize",
     "C09": "specialize",
     "C10": "specialize",
+    "C22": "open-rows",
 }
 
 

@@ -308,7 +308,7 @@ class TestAuditWiring(_CopyCase):
     def test_human_reviewed_stays_zero(self):
         rec = cra.audit()
         self.assertEqual(rec["summary"]["human_reviewed_yes"], 0)
-        self.assertEqual(rec["summary"]["human_reviewed_no"], 21)
+        self.assertEqual(rec["summary"]["human_reviewed_no"], 22)
 
 
 if __name__ == "__main__":

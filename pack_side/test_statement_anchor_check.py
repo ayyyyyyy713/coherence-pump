@@ -64,7 +64,7 @@ class _CopyCase(unittest.TestCase):
 class TestLiveStatements(_CopyCase):
     def test_all_live_claims_anchored(self):
         rows = sac.check_all(cra.CLAIMS)
-        self.assertEqual(len(rows), 21)
+        self.assertEqual(len(rows), 22)
         for r in rows:
             self.assertEqual(r["statement_status"], "anchored", (r["claim_id"], r["problems"]))
             self.assertEqual(r["source_sha256"], r["recorded_source_sha256"])
@@ -85,7 +85,7 @@ class TestLiveStatements(_CopyCase):
     def test_audit_rows_carry_statement_block(self):
         rec = cra.audit()
         self.assertTrue(rec["ok"])
-        self.assertEqual(rec["summary"]["statement_anchored"], 21)
+        self.assertEqual(rec["summary"]["statement_anchored"], 22)
         self.assertEqual(rec["summary"]["statement_drift"], 0)
         for r in rec["claims"]:
             self.assertEqual(r["statement"]["status"], "anchored")
@@ -97,7 +97,7 @@ class TestLiveStatements(_CopyCase):
                                capture_output=True, text=True, timeout=120)
             self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         rec = json.loads(p.stdout)
-        self.assertEqual(rec["summary"], {"claims": 21, "anchored": 21, "drift": 0})
+        self.assertEqual(rec["summary"], {"claims": 22, "anchored": 22, "drift": 0})
 
 
 class TestDriftFailsClosed(_CopyCase):
@@ -205,7 +205,7 @@ class TestDriftFailsClosed(_CopyCase):
     def test_human_reviewed_stays_zero(self):
         rec = cra.audit()
         self.assertEqual(rec["summary"]["human_reviewed_yes"], 0)
-        self.assertEqual(rec["summary"]["human_reviewed_no"], 21)
+        self.assertEqual(rec["summary"]["human_reviewed_no"], 22)
 
 
 class TestStatementTableParity(unittest.TestCase):
