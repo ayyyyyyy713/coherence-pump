@@ -72,6 +72,16 @@ Moved from neighbors.md by the 2026-11-23 hygiene pass. Original numbers kept fo
 
 **Status:** Engineering reference (Lean 4 lower bounds for regular determinantal representations of the permanents of size 5, 6 and 7, four-kernel acceptance paper-reported, not rerun here). No residual face claimed. No coherence_pump kernel, clock, gate or receipt change. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
 
+## Fumito Chiba: independent machine check of the Lean 4 proofs accompanying fourteen of Anthropic's crypto-notes, including one on the Aaronson–Ambainis conjecture
+
+**Source:** Fumito Chiba, “Fourteen of Anthropic's crypto-notes: Lean proofs independently checked, including one on the Aaronson–Ambainis conjecture.” Zenodo DOI 10.5281/zenodo.25547713 (Report, version 1.4, 23 December 2026; CC-BY-4.0). https://doi.org/10.5281/zenodo.25547713 The record references anthropics/crypto-notes at commit `a9d52cd52f439085d5bcb306a8c318cd258878e9`. Zenodo metadata was read via DataCite only; the report was not downloaded or rerun here.
+
+**Loop:** Lean proofs accompanying fourteen public crypto-notes → cut by rebuilding from source, checking the axiom footprint, and running a comparator and a second kernel → cut against the present-day measure (as reported in the Zenodo metadata, not rerun here). The metadata describes an independent machine check of the Lean 4 proofs that accompany fourteen of the 223 notes in anthropics/crypto-notes, among them the notes titled “P does not have circuits of linear size” and “A proof of the Aaronson–Ambainis conjecture”, and reports that all fourteen build from source without errors, depend only on the three standard axioms, and pass a comparator and a second kernel, nanoda. Because the report was not downloaded or rerun here, the 14/223 build, three-standard-axiom, comparator and nanoda second-kernel counts are source-reported. The record states that this is a machine check, not an audit: the papers have not been read, and whether a formal statement says what its name suggests is a separate question.
+
+**mbcad reading:** Engineering reference; no residual face claimed. Scope cut: the check covers fourteen of 223 notes, and a successful machine check is not a statement that each formal statement matches the note's title, which the record explicitly leaves open as a separate question. No shared adjacency with the energy-sheet faces and no term that writes \(\dot{E}\). Adjacent to neighbor 167 on formal-claim audit boundaries.
+
+**Status:** Engineering reference (independent machine check of the Lean 4 proofs accompanying fourteen of Anthropic's crypto-notes, counts source-reported from Zenodo metadata read via DataCite, not downloaded or rerun here). No residual face claimed. No coherence_pump kernel, clock, gate or receipt change. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
+
 The entries below were moved from neighbors.md on 2026-12-16 with their original numbers. They carry no residual face; source and Loop text are kept as they were, with pins added where noted.
 
 ## 9. Yang–Mills one-cube estimate and constrained block gap
