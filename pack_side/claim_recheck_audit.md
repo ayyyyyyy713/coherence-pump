@@ -65,7 +65,7 @@ Nothing is repaired. A drifted row stays drifted until the source note and the r
 | `C09` | `pack_side/residual_dual_specialize_note.md` | `be6ff683a6158a2701a62d299c7450f76581310c115957c563965274135ce628` | `136 ledger`; `0087f84d3859`; `077ab07ebdf9`; `b4dc1c7b1154` |
 | `C10` | `pack_side/residual_dual_specialize_note.md` | `be6ff683a6158a2701a62d299c7450f76581310c115957c563965274135ce628` | `136 ledger`; `caf7688ae1f3` |
 | `C11` | `pack_side/ris13_residuals.md` | `690d5cfdd663c67aafd08e5c31aaaf6873ccc9006f519f9d1c7bf738c82d2ffd` | `RIS-13`; `commentary only` |
-| `C12` | `pack_side/address_first_companion_records.md` | `5e3f4e858e6453c2732cc9ef37710dfb9ce6c9570293c438a3708e9cc60f6c01` | `Address-first`; `Self-Return`; `Nothing here was rerun, rebuilt, or measured` |
+| `C12` | `pack_side/address_first_companion_records.md` | `c9477900ab9ea1eae5bd73e83b6618a2291811ae7b6212584854958ec8861b80` | `Address-first`; `Self-Return`; `Nothing here was rerun, rebuilt, or measured` |
 | `C13` | `pack_side/language_companion_references.md` | `576ea50f0817849af1409f94e34d6d888f87ba91ee1e98477913c069a502b755` | `commentary only`; `Nothing here was rerun` |
 | `C14` | `pack_side/lean_derivation_scope_note.md` | `7d334e3dad8f1dc89897c8366a3666f91c24a77c08b47d953897860e90dcfcc9` | `as reported by`; `not re-run for this note` |
 | `C15` | `pack_side/second_checker_note.md` | `1c9ac8396cf605a21a37213bbe17f84307efae1a82a4212e8c197ecdc68ea782` | `Second checker note`; `exit status`; `Negative corpus` |

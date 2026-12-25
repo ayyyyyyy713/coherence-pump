@@ -124,7 +124,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C12", "pack_side/address_first_companion_records.md",
-        "5e3f4e858e6453c2732cc9ef37710dfb9ce6c9570293c438a3708e9cc60f6c01",
+        "c9477900ab9ea1eae5bd73e83b6618a2291811ae7b6212584854958ec8861b80",
         ("Address-first", "Self-Return", "Nothing here was rerun, rebuilt, or measured"),
     ),
     StatementAnchor(
