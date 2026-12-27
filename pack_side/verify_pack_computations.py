@@ -16,6 +16,9 @@ with the anchors the claim-to-recheck audit states:
 * (d) the open-row residual structure of open_row_residual_structure.py: the
   open rows of the 136 ledger under the ledger spec, partitioned by family
   and by clause reachability, recomputed from the CSV;
+* (e) the prefix-baseline attribution of prefix_baseline_attribution.py: the 36
+  perturbed-suffix rows of the 136 ledger set beside the six recorded
+  prefix-only baseline charges, recomputed from the CSV and the ledger spec;
 * (c) the non-split specialization outputs of residual_dual_specialize.py on
   the 136 ledger and on the six recorded receipts, with and without a dynamic
   field, and the split-record digests, re-evaluated from the hashed rule-set
@@ -48,6 +51,7 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 import os
 import subprocess
 import sys
@@ -1201,6 +1205,182 @@ def check_open_rows(pack_side: Path = HERE, ledger: Path = LEDGER) -> Checks:
     return ch
 
 # ---------------------------------------------------------------------------
+# (e) Prefix-baseline attribution, recomputed from the CSV, the ledger spec,
+#     and a separate copy of the six recorded prefix-only baselines
+# ---------------------------------------------------------------------------
+
+PREFIX_FORMAT = "pack-side.prefix-baseline-attribution.v0"
+PREFIX_BASELINES_RECORDED = (
+    ("prefix-only-n20-ov0", 85, "UNSAT", "UNSAT", 167659),
+    ("prefix-only-n20-ov4", 85, "UNSAT", "UNSAT", 54033),
+    ("prefix-only-n30-ov0", 128, "SAT", "SAT", 156292),
+    ("prefix-only-n30-ov4", 128, "UNSAT", "UNSAT", 669141),
+    ("prefix-only-n40-ov0", 170, "SAT", "SAT", 441800),
+    ("prefix-only-n40-ov4", 170, "UNSAT", "UNSAT", 2771003),
+)
+PREFIX_PROVENANCE = {
+    "recorded": "2026-12-08",
+    "solver_source": "zizorobotics/pvsnp @ 070b971",
+    "record": "prefix-only-2026-12-08-070b971.txt",
+    "taken_as": "taken as recorded; no solver was rerun",
+}
+PREFIX_FAMILIES = ("suffix/flip-literal", "suffix/drop-clause", "suffix/rename-to-fresh")
+PREFIX_INSTANCE = re.compile(r"^suffix-(flip|drop|rename)-(n\d+-ov\d)-(\d+)$")
+PREFIX_BUCKETS = ("prefix_attributed", "prefix_plus_suffix_excess", "closed")
+
+
+def recompute_prefix_baseline(ledger: Path = LEDGER) -> dict[str, Any]:
+    rows = read_ledger(ledger)
+    res = evaluate(ledger_inputs(rows), LEDGER_SPEC, ())
+    outcome = {st["key"]: st["outcome"] for st in res["steps"]}
+    base: dict[str, dict[str, Any]] = {}
+    for name, clauses, oracle, solver, charge in PREFIX_BASELINES_RECORDED:
+        group = name[len("prefix-only-"):]
+        base[group] = {"name": name, "group": group, "clauses": clauses, "oracle": oracle,
+                       "solver": solver, "fallback_charge": charge}
+    suffix_rows = []
+    for row in rows:
+        if row["family"] not in PREFIX_FAMILIES:
+            continue
+        m = PREFIX_INSTANCE.match(row["instance"])
+        if not m or m.group(2) not in base:
+            raise PackVerifyError("unexpected suffix instance " + row["instance"])
+        group = m.group(2)
+        b = base[group]["fallback_charge"]
+        c = row["fallback_charge"]
+        diff = c - b
+        is_open = outcome[row["instance"]] == "open"
+        if not is_open:
+            bucket = "closed"
+        elif diff == 0:
+            bucket = "prefix_attributed"
+        elif diff > 0:
+            bucket = "prefix_plus_suffix_excess"
+        else:
+            raise PackVerifyError("open suffix row below its baseline " + row["instance"])
+        suffix_rows.append({
+            "instance": row["instance"],
+            "family": row["family"],
+            "group": group,
+            "perturbation": m.group(1),
+            "prefix_baseline_charge": b,
+            "row_charge": c,
+            "diff": diff,
+            "ratio": _fraction_text(c, b),
+            "open_or_closed": "open" if is_open else "closed",
+            "attribution": bucket,
+        })
+    open_suffix = [r for r in suffix_rows if r["open_or_closed"] == "open"]
+    counts = {b: sum(1 for r in suffix_rows if r["attribution"] == b) for b in PREFIX_BUCKETS}
+    groups = []
+    for group in base:
+        members = [r for r in suffix_rows if r["group"] == group]
+        pairs = sorted({(r["row_charge"], r["prefix_baseline_charge"]) for r in members},
+                       key=lambda p: p[0] / p[1])
+        groups.append({
+            "group": group,
+            "prefix_baseline_charge": base[group]["fallback_charge"],
+            "rows": len(members),
+            "open": sum(1 for r in members if r["open_or_closed"] == "open"),
+            "closed": sum(1 for r in members if r["open_or_closed"] == "closed"),
+            "prefix_attributed": sum(1 for r in members if r["attribution"] == "prefix_attributed"),
+            "prefix_plus_suffix_excess": sum(
+                1 for r in members if r["attribution"] == "prefix_plus_suffix_excess"),
+            "diff_min": min((r["diff"] for r in members), default=None),
+            "diff_max": max((r["diff"] for r in members), default=None),
+            "ratio_min": _fraction_text(*pairs[0]) if pairs else None,
+            "ratio_max": _fraction_text(*pairs[-1]) if pairs else None,
+            "row_charges_identical_across_perturbations": len({r["row_charge"] for r in members}) == 1,
+        })
+    excess = sorted((r for r in suffix_rows if r["attribution"] == "prefix_plus_suffix_excess"),
+                    key=lambda r: r["row_charge"] / r["prefix_baseline_charge"])
+    open_all = sorted(e["key"] for e in res["residual"] if e["state"] == "open")
+    open_suffix_expected = sorted(k for k in open_all
+                                  if k.startswith("suffix-") and PREFIX_INSTANCE.match(k))
+    problems = []
+    if sum(counts.values()) != len(suffix_rows):
+        problems.append("bucket counts do not add up to the perturbed-suffix rows")
+    if counts["prefix_attributed"] + counts["prefix_plus_suffix_excess"] != len(open_suffix):
+        problems.append("open buckets do not add up to the open suffix rows")
+    if res["n_closed"] + res["n_held"] + res["n_open"] != res["n_rows"]:
+        problems.append("closed, held and open do not add up to the rows")
+    return {
+        "format": PREFIX_FORMAT,
+        "ok": not problems,
+        "declared_bound": 100000,
+        "rows": res["n_rows"],
+        "closed": res["n_closed"],
+        "held": res["n_held"],
+        "open": res["n_open"],
+        "baseline_provenance": dict(PREFIX_PROVENANCE),
+        "prefix_baselines": [base[g] for g in base],
+        "perturbed_suffix_rows": len(suffix_rows),
+        "open_suffix_rows": len(open_suffix),
+        "closed_suffix_rows": len(suffix_rows) - len(open_suffix),
+        "attribution_counts": counts,
+        "open_suffix_instances_match_open_rows": sorted(
+            r["instance"] for r in open_suffix) == open_suffix_expected,
+        "suffix_row_charge_sum": sum(r["row_charge"] for r in suffix_rows),
+        "suffix_baseline_charge_sum": sum(r["prefix_baseline_charge"] for r in suffix_rows),
+        "excess_sum": sum(r["diff"] for r in excess),
+        "excess_ratio_min": excess[0]["ratio"] if excess else None,
+        "excess_ratio_max": excess[-1]["ratio"] if excess else None,
+        "groups": groups,
+        "suffix_rows": suffix_rows,
+    }
+
+
+PREFIX_RECORDED_COUNTS = {"prefix_attributed": 18, "prefix_plus_suffix_excess": 12, "closed": 6}
+
+
+def check_prefix_baseline(pack_side: Path = HERE, ledger: Path = LEDGER) -> Checks:
+    ch = Checks("prefix-baseline")
+    try:
+        mine = recompute_prefix_baseline(ledger)
+    except PackVerifyError as exc:
+        ch.fail("C23", "ledger readable", str(exc))
+        return ch
+    ch.expect("C23", "recomputed rows, closed, held, open",
+              (mine["rows"], mine["closed"], mine["held"], mine["open"]), (97, 41, 0, 56))
+    ch.expect("C23", "recomputed perturbed suffix rows, open, closed",
+              (mine["perturbed_suffix_rows"], mine["open_suffix_rows"], mine["closed_suffix_rows"]),
+              (36, 30, 6))
+    ch.expect("C23", "recomputed attribution counts", mine["attribution_counts"],
+              PREFIX_RECORDED_COUNTS)
+    ch.expect("C23", "recomputed open suffix rows are open rows",
+              mine["open_suffix_instances_match_open_rows"], True)
+    ch.expect("C23", "recomputed excess ratio range",
+              (mine["excess_ratio_min"], mine["excess_ratio_max"]),
+              ("902423/669141", "90281/60831"))
+    code, out = run_target(("prefix_baseline_attribution.py", "--json"), pack_side)
+    ch.expect("C23", "prefix_baseline_attribution.py exit code", code, 0)
+    try:
+        printed = json.loads(out)
+    except ValueError:
+        ch.fail("C23", "printed record is JSON", "not valid JSON")
+        return ch
+    if not isinstance(printed, dict):
+        ch.fail("C23", "printed record shape", "unexpected shape")
+        return ch
+    for key in ("format", "ok", "declared_bound", "rows", "closed", "held", "open",
+                "baseline_provenance", "prefix_baselines", "perturbed_suffix_rows",
+                "open_suffix_rows", "closed_suffix_rows", "attribution_counts",
+                "open_suffix_instances_match_open_rows", "suffix_row_charge_sum",
+                "suffix_baseline_charge_sum", "excess_sum", "excess_ratio_min",
+                "excess_ratio_max", "groups", "suffix_rows"):
+        ch.expect("C23", "printed " + key + " equals recomputed", printed.get(key), mine[key])
+    code, text = run_target(("prefix_baseline_attribution.py",), pack_side)
+    ch.expect("C23", "prefix_baseline_attribution.py text exit code", code, 0)
+    ch.expect("C23", "text report states suffix rows and open count",
+              "perturbed suffix rows: 36  open: 30  closed: 6" in text, True)
+    ch.expect("C23", "text report states attribution counts",
+              "attribution: prefix_attributed 18  prefix_plus_suffix_excess 12  closed 6" in text,
+              True)
+    ch.expect("C23", "text report states excess ratio range",
+              "excess ratio range: 902423/669141 .. 90281/60831" in text, True)
+    return ch
+
+# ---------------------------------------------------------------------------
 # Record and CLI
 # ---------------------------------------------------------------------------
 
@@ -1218,6 +1398,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_specialize(pack_side, ledger, receipts))
     if "open-rows" in sections:
         results.append(check_open_rows(pack_side, ledger))
+    if "prefix-baseline" in sections:
+        results.append(check_prefix_baseline(pack_side, ledger))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -1282,7 +1464,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="specialization outputs of residual_dual_specialize.py")
     g.add_argument("--open-rows", action="store_true",
                    help="open-row residual structure of open_row_residual_structure.py")
-    g.add_argument("--all", action="store_true", help="all four (default)")
+    g.add_argument("--prefix-baseline", action="store_true",
+                   help="prefix-baseline attribution of prefix_baseline_attribution.py")
+    g.add_argument("--all", action="store_true", help="all five (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -1293,8 +1477,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["specialize"]
     elif args.open_rows:
         sections = ["open-rows"]
+    elif args.prefix_baseline:
+        sections = ["prefix-baseline"]
     else:
-        sections = ["order", "ledger", "specialize", "open-rows"]
+        sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)

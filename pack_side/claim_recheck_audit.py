@@ -99,6 +99,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C20": (SEPARATE_VERIFIER, SOURCE_NOTE),
     "C21": (SEPARATE_VERIFIER, SOURCE_NOTE),
     "C22": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C23": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -692,6 +693,37 @@ CLAIMS: tuple[Claim, ...] = (
             "marker(s); otherwise not-yet-falsified"
         ),
     ),
+    Claim(
+        "C23",
+        "pack_side/prefix_baseline_attribution_note.md",
+        "The 36 perturbed-suffix rows of the 136 ledger (30 open, 6 closed) set "
+        "beside the six recorded prefix-only baselines: the 30 open suffix rows "
+        "split into 18 prefix_attributed (ov0: n20, n30, n40; diff 0, identical "
+        "across flip, drop and rename) and 12 prefix_plus_suffix_excess (n30-ov4, "
+        "n40-ov4), with excess ratios from 902423/669141 to 90281/60831; the 6 "
+        "closed suffix rows are n20-ov4.",
+        EXECUTABLE,
+        (
+            Step(
+                ("prefix_baseline_attribution.py",),
+                0,
+                (
+                    "rows: 97  closed: 41  held: 0  open: 56",
+                    "perturbed suffix rows: 36  open: 30  closed: 6",
+                    "attribution: prefix_attributed 18  prefix_plus_suffix_excess 12  closed 6",
+                    "excess ratio range: 902423/669141 .. 90281/60831",
+                    "n20-ov0  167659  6  6  0  6  0  0  0  True",
+                    "n30-ov4  669141  6  6  0  0  6  233282  323950  False",
+                    "n40-ov4  2771003  6  6  0  0  6  975960  1008734  False",
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 prefix_baseline_attribution.py: exit code is "
+            "not 0, the command cannot run, stdout lacks any of the 7 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
 )
 
 
@@ -888,6 +920,7 @@ SEPARATE_PACK_CLAIMS = {
     "C09": "specialize",
     "C10": "specialize",
     "C22": "open-rows",
+    "C23": "prefix-baseline",
 }
 
 

@@ -164,7 +164,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "a7fb5868d16d6328a2f7eeb81c03056d53d65aa65d1e5dfd2c96b0b726964927",
+        "9b93ae7f73addcb71448e6e6944f2c68af73135e92cd5af7b12f97835176536b",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
@@ -181,6 +181,13 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
         ("136 ledger", "97 rows", "41 closed", "56 open", "240898596",
          "mod3-tseitin/unbalanced | 4", "random3sat/4.26 | 22", "suffix/drop-clause | 10",
          "suffix/flip-literal | 10", "suffix/rename-to-fresh | 10"),
+    ),
+    StatementAnchor(
+        "C23", "pack_side/prefix_baseline_attribution_note.md",
+        "10a5eefe2ee35ecb2c041c8ee6668397cfc25e8e9329cbcd6c39a7751b1c8197",
+        ("136 ledger", "97 rows", "41 closed", "56 open", "36 rows, 30 open and 6 closed",
+         "18 prefix_attributed and 12 prefix_plus_suffix_excess", "902423/669141",
+         "90281/60831", "taken as recorded"),
     ),
 )
 
