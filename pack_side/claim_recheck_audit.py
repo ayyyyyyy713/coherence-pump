@@ -102,6 +102,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C23": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C24": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C25": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C26": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -788,6 +789,37 @@ CLAIMS: tuple[Claim, ...] = (
             "marker(s); otherwise not-yet-falsified"
         ),
     ),
+    Claim(
+        "C26",
+        "pack_side/operand_order_hypothesis_scan_note.md",
+        "Operand-order / unstated-hypothesis scan: the declared parameters of eight "
+        "pack-side residual records are listed; bound probes 50000, 100000, 200000 "
+        "and 1000000 give 63, 56, 37 and 22 open ledger rows; all 5040 ledger rule "
+        "orders and all 720 receipt rule orders keep the same closed set, while "
+        "3360 and 480 orders credit a different clause; 8 uncovered stages are "
+        "listed beside the verdict.",
+        EXECUTABLE,
+        (
+            Step(
+                ("operand_order_hypothesis_scan.py", "--verify"),
+                0,
+                (
+                    "declared ledger partition: closed 41  held 0  open 56",
+                    "bound 50000: closed 34  held 0  open 63",
+                    "bound changes ledger partition: True",
+                    "rule-order probes (ledger): permutations 5040  distinct closed sets 1  closed set unchanged: True  distinct closed-by attributions 4  orders with a different credited clause 3360",
+                    "rule-order probes (receipts): permutations 720  distinct closed sets 1  closed set unchanged: True  distinct closed-by attributions 4  orders with a different credited clause 480",
+                    "uncovered stages (8):",
+                    "verify: ok",
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 operand_order_hypothesis_scan.py --verify: exit code "
+            "is not 0, the command cannot run, stdout lacks any of the 7 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
 )
 
 
@@ -987,6 +1019,7 @@ SEPARATE_PACK_CLAIMS = {
     "C23": "prefix-baseline",
     "C24": "second-pass",
     "C25": "recorded-receipt-residual",
+    "C26": "operand-order",
 }
 
 

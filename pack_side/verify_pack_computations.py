@@ -59,6 +59,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import itertools
 import json
 import re
 import os
@@ -1868,6 +1869,298 @@ def check_recorded_receipt_residual(pack_side: Path = HERE, receipts: Path = REC
 
 
 # ---------------------------------------------------------------------------
+# (h) operand-order / unstated-hypothesis scan
+# ---------------------------------------------------------------------------
+
+OO_FORMAT = "pack-side.operand-order-hypothesis-scan.v0"
+OO_BOUNDS = (50000, 100000, 200000, 1000000)
+OO_LEDGER_DYNAMIC = ("agree", "status", "path", "fallback_charge", "det_resolution",
+                     "det_binary", "det_local", "family")
+OO_RECEIPT_DYNAMIC = ("thesis", "SINK", "success", "pump_live", "load_final", "R_event_gate")
+OO_BASELINES = {
+    "n20-ov0": 167659, "n20-ov4": 54033, "n30-ov0": 156292,
+    "n30-ov4": 669141, "n40-ov0": 441800, "n40-ov4": 2771003,
+}
+OO_UNCOVERED = (
+    ("ledger_csv_reading", "the ledger CSV is read before any record is recomputed"),
+    ("receipt_file_reading",
+     "the recorded receipts are read as JSON lines before any record is recomputed"),
+    ("rule_table_parsing", "both rule sets are restated here as declared tables"),
+    ("probe_selection",
+     "only the listed bound, dynamic-column, and rule-order probes are tried"),
+    ("orbit_step_limit_record",
+     "the step-limit parameter of residual_dual_order.py is listed but not probed here"),
+    ("python_runtime_and_stdlib",
+     "the evaluation runs on the Python interpreter and standard library"),
+    ("report_rendering", "the text and JSON rendering of this record is not compared"),
+    ("upstream_solver_execution",
+     "the solver that produced the ledger rows is not rerun or checked here"),
+)
+OO_RECORDS = [
+    {"record": "residual_ledger.py", "declared_parameters": [],
+     "note": "counts ledger columns; no bound, dynamic column, or rule order is declared"},
+    {"record": "residual_dual_order.py", "declared_parameters": ["step limit"],
+     "note": "the step-limit independence record lists the smallest step limit per worked example; not probed here"},
+    {"record": "residual_dual_specialize.py (ledger)",
+     "declared_parameters": ["bound", "dynamic columns", "rule order"],
+     "note": "bound and dynamic columns change the closed/open partition; rule order changes the credited clause but not the closed set"},
+    {"record": "residual_dual_specialize.py (receipts)",
+     "declared_parameters": ["dynamic columns", "rule order"],
+     "note": "no bound applies; dynamic columns can change the partition; rule order changes the credited clause but not the closed set"},
+    {"record": "open_row_residual_structure.py", "declared_parameters": ["bound", "rule order"],
+     "note": "the open-row family partition changes with the bound"},
+    {"record": "prefix_baseline_attribution.py",
+     "declared_parameters": ["bound", "rule order", "recorded prefix baselines"],
+     "note": "which suffix rows are open depends on the bound; the attribution compares charges with the recorded baselines"},
+    {"record": "second_pass_specialization.py", "declared_parameters": ["bound", "rule order"],
+     "note": "inherits the ledger bound and both rule orders"},
+    {"record": "recorded_receipt_residual.py",
+     "declared_parameters": ["rule order", "soft threshold 0.15"],
+     "note": "the soft threshold is the schema's own value for pump_live"},
+]
+OO_VERDICT = (
+    "the open-row partition depends on the declared bound and on dynamic columns; "
+    "rule order leaves the closed set unchanged on both rule sets but can change "
+    "which clause is credited with closing a row"
+)
+
+
+def _oo_ledger_clauses(bound: int) -> list[dict[str, Any]]:
+    out = []
+    for c in LEDGER_SPEC["clauses"]:
+        c2 = {"name": c["name"], "verdict": c["verdict"], "atoms": [dict(a) for a in c["atoms"]]}
+        for a in c2["atoms"]:
+            if c["name"] == "close-charge-within-bound" and a["field"] == "fallback_charge":
+                a["value"] = bound
+        out.append(c2)
+    return out
+
+
+def _oo_partition(records: list[tuple[str, dict[str, Any]]], clauses: list[dict[str, Any]],
+                  dynamic: frozenset = frozenset()) -> dict[str, Any]:
+    closed: dict[str, str] = {}
+    held = opened = 0
+    for key, rec in records:
+        pending = False
+        decided = None
+        for c in clauses:
+            v = clause_holds(c, rec, dynamic)
+            if v is False:
+                continue
+            if v == UNKNOWN:
+                pending = True
+                continue
+            decided = c
+            break
+        if decided is not None and not pending:
+            if decided["verdict"] == "close":
+                closed[key] = decided["name"]
+            else:
+                held += 1
+        else:
+            opened += 1
+    by: dict[str, int] = {}
+    for name in closed.values():
+        by[name] = by.get(name, 0) + 1
+    return {"closed": len(closed), "held": held, "open": opened,
+            "closed_keys": frozenset(closed), "closed_by": dict(sorted(by.items())),
+            "decided_by": closed}
+
+
+def _oo_usage(records: list[tuple[str, dict[str, Any]]], clauses: list[dict[str, Any]]) -> dict[str, list[str]]:
+    p = _oo_partition(records, clauses)
+    fired = set(p["decided_by"].values())
+    shadowed, unmatched = [], []
+    for c in clauses:
+        if c["name"] in fired:
+            continue
+        alone = any(clause_holds(c, rec, frozenset()) is True for _, rec in records)
+        (shadowed if alone else unmatched).append(c["name"])
+    return {"shadowed": shadowed, "unmatched": unmatched}
+
+
+def _oo_order(records: list[tuple[str, dict[str, Any]]], clauses: list[dict[str, Any]]) -> dict[str, Any]:
+    declared = _oo_partition(records, clauses)
+    sets = set()
+    attributions: dict[str, int] = {}
+    changes = 0
+    perms = 0
+    for perm in itertools.permutations(clauses):
+        perms += 1
+        p = _oo_partition(records, list(perm))
+        sets.add(p["closed_keys"])
+        k = canon(p["closed_by"])
+        attributions[k] = attributions.get(k, 0) + 1
+        if p["decided_by"] != declared["decided_by"]:
+            changes += 1
+    return {
+        "permutations": perms,
+        "distinct_closed_sets": len(sets),
+        "closed_set_same_as_declared_in_every_order": sets == {declared["closed_keys"]},
+        "distinct_closed_by_attributions": len(attributions),
+        "orders_where_credited_clause_differs": changes,
+        "closed_by_attributions": [
+            {"closed_by": json.loads(k), "orders": v}
+            for k, v in sorted(attributions.items(), key=lambda kv: (-kv[1], kv[0]))
+        ],
+    }
+
+
+def _oo_group(instance: str) -> str | None:
+    if not instance.startswith("suffix-"):
+        return None
+    parts = instance.split("-")
+    if len(parts) < 5 or parts[1] not in ("flip", "drop", "rename"):
+        return None
+    return parts[2] + "-" + parts[3]
+
+
+def recompute_operand_order(ledger: Path = LEDGER, receipts: Path = RECEIPTS) -> dict[str, Any]:
+    rows = read_ledger(ledger)
+    lrec = [(r["instance"], r) for r in rows]
+    rrec = list(read_receipts(receipts).items())
+    lrules = _oo_ledger_clauses(100000)
+    rrules = RECEIPT_SPEC["clauses"]
+    base_l = _oo_partition(lrec, lrules)
+    base_r = _oo_partition(rrec, rrules)
+    bounds = []
+    pba = []
+    for b in OO_BOUNDS:
+        p = _oo_partition(lrec, _oo_ledger_clauses(b))
+        fam: dict[str, int] = {}
+        for r in rows:
+            if r["instance"] not in p["closed_keys"]:
+                fam[r["family"]] = fam.get(r["family"], 0) + 1
+        bounds.append({"bound": b, "closed": p["closed"], "held": p["held"], "open": p["open"],
+                       "closed_by": p["closed_by"], "open_by_family": dict(sorted(fam.items()))})
+        counts = {"prefix_attributed": 0, "prefix_plus_suffix_excess": 0, "closed": 0}
+        suffix = 0
+        for r in rows:
+            g = _oo_group(r["instance"])
+            if g is None:
+                continue
+            suffix += 1
+            if r["instance"] in p["closed_keys"]:
+                counts["closed"] += 1
+            elif r["fallback_charge"] == OO_BASELINES[g]:
+                counts["prefix_attributed"] += 1
+            elif r["fallback_charge"] > OO_BASELINES[g]:
+                counts["prefix_plus_suffix_excess"] += 1
+            else:
+                raise PackVerifyError("suffix row below its prefix baseline")
+        pba.append({"bound": b, "perturbed_suffix_rows": suffix, "attribution_counts": counts})
+    dyn = {}
+    for kind, records, rules, probes in (("ledger", lrec, lrules, OO_LEDGER_DYNAMIC),
+                                         ("receipts", rrec, rrules, OO_RECEIPT_DYNAMIC)):
+        lst = []
+        for col in (None,) + probes:
+            p = _oo_partition(records, rules, frozenset() if col is None else frozenset({col}))
+            lst.append({"dynamic": "(none)" if col is None else col,
+                        "closed": p["closed"], "held": p["held"], "open": p["open"]})
+        dyn[kind] = lst
+    bound_changes = len({(b["closed"], b["open"]) for b in bounds}) > 1
+    uncovered = [{"stage": a, "why": b} for a, b in OO_UNCOVERED]
+    problems = []
+    if (base_l["closed"], base_l["open"]) != (41, 56):
+        problems.append("declared ledger partition differs from 41 closed, 56 open")
+    if base_r["closed"] != 6:
+        problems.append("declared receipt partition differs from 6 closed")
+    if not bound_changes:
+        problems.append("bound probes do not change the ledger partition")
+    if not uncovered:
+        problems.append("uncovered_stages is empty")
+    return {
+        "format": OO_FORMAT,
+        "ok": not problems,
+        "problems": problems,
+        "sources": {
+            "ledger_sha256": hashlib.sha256(ledger.read_bytes()).hexdigest(),
+            "receipts_sha256": hashlib.sha256(receipts.read_bytes()).hexdigest(),
+        },
+        "declared_bound": 100000,
+        "records": [dict(r) for r in OO_RECORDS],
+        "declared_partition": {
+            "ledger": {"rows": len(rows), "closed": base_l["closed"], "held": base_l["held"],
+                       "open": base_l["open"], "closed_by": base_l["closed_by"],
+                       **_oo_usage(lrec, lrules)},
+            "receipts": {"rows": len(rrec), "closed": base_r["closed"], "held": base_r["held"],
+                         "open": base_r["open"], "closed_by": base_r["closed_by"],
+                         **_oo_usage(rrec, rrules)},
+        },
+        "bound_probes": bounds,
+        "bound_changes_ledger_partition": bound_changes,
+        "dynamic_probes": dyn,
+        "rule_order_probes": {"ledger": _oo_order(lrec, lrules), "receipts": _oo_order(rrec, rrules)},
+        "prefix_baseline_probes": pba,
+        "verdict": OO_VERDICT,
+        "uncovered_stages": uncovered,
+        "uncovered_stages_note": "this scan covers only the listed probes on the recorded inputs; "
+                                 "the stages listed here are not covered",
+    }
+
+
+def check_operand_order(pack_side: Path = HERE, ledger: Path = LEDGER,
+                        receipts: Path = RECEIPTS) -> Checks:
+    ch = Checks("operand-order")
+    try:
+        mine = recompute_operand_order(ledger, receipts)
+    except PackVerifyError as exc:
+        ch.fail("C26", "inputs readable", str(exc))
+        return ch
+    ch.expect("C26", "recomputed declared ledger partition",
+              (mine["declared_partition"]["ledger"]["closed"], mine["declared_partition"]["ledger"]["open"]),
+              (41, 56))
+    ch.expect("C26", "recomputed bound probes change the ledger partition",
+              mine["bound_changes_ledger_partition"], True)
+    ch.expect("C26", "recomputed bound probe closed/open pairs",
+              [(b["bound"], b["closed"], b["open"]) for b in mine["bound_probes"]],
+              [(50000, 34, 63), (100000, 41, 56), (200000, 60, 37), (1000000, 75, 22)])
+    for kind, perms in (("ledger", 5040), ("receipts", 720)):
+        o = mine["rule_order_probes"][kind]
+        ch.expect("C26", "recomputed " + kind + " rule-order closed set unchanged",
+                  (o["permutations"], o["distinct_closed_sets"],
+                   o["closed_set_same_as_declared_in_every_order"]), (perms, 1, True))
+    ch.expect("C26", "declared uncovered stages non-empty", len(mine["uncovered_stages"]) > 0, True)
+    code, out = run_target(("operand_order_hypothesis_scan.py", "--json"), pack_side)
+    ch.expect("C26", "operand_order_hypothesis_scan.py exit code", code, 0)
+    try:
+        printed = json.loads(out)
+    except ValueError:
+        ch.fail("C26", "printed record is JSON", "not valid JSON")
+        return ch
+    if not isinstance(printed, dict):
+        ch.fail("C26", "printed record shape", "unexpected shape")
+        return ch
+    ch.expect("C26", "printed format", printed.get("format"), OO_FORMAT)
+    ps = printed.get("sources") if isinstance(printed.get("sources"), dict) else {}
+    ch.expect("C26", "printed ledger sha256 equals recomputed",
+              ps.get("ledger_sha256"), mine["sources"]["ledger_sha256"])
+    ch.expect("C26", "printed receipts sha256 equals recomputed",
+              ps.get("receipts_sha256"), mine["sources"]["receipts_sha256"])
+    for key in ("ok", "problems", "declared_bound", "records", "declared_partition", "bound_probes",
+                "bound_changes_ledger_partition", "dynamic_probes", "rule_order_probes",
+                "prefix_baseline_probes", "verdict", "uncovered_stages", "uncovered_stages_note"):
+        ch.expect("C26", "printed " + key + " equals recomputed", printed.get(key), mine[key])
+    stages = printed.get("uncovered_stages")
+    ch.expect("C26", "printed uncovered_stages non-empty",
+              isinstance(stages, list) and len(stages) > 0, True)
+    ch.expect("C26", "printed uncovered_stages match declared boundary",
+              [x.get("stage") for x in stages] if isinstance(stages, list) else None,
+              [a for a, _ in OO_UNCOVERED])
+    code, text = run_target(("operand_order_hypothesis_scan.py", "--verify"), pack_side)
+    ch.expect("C26", "operand_order_hypothesis_scan.py --verify exit code", code, 0)
+    ch.expect("C26", "text report states bound dependence",
+              "bound changes ledger partition: True" in text, True)
+    ch.expect("C26", "text report states ledger rule-order result",
+              "rule-order probes (ledger): permutations 5040  distinct closed sets 1" in text, True)
+    ch.expect("C26", "text report states verify ok", "verify: ok" in text, True)
+    ch.expect("C26", "text report lists every uncovered stage",
+              all(any(line.strip().startswith(a + ":") for line in text.splitlines())
+                  for a, _ in OO_UNCOVERED), True)
+    return ch
+
+
+# ---------------------------------------------------------------------------
 # Record and CLI
 # ---------------------------------------------------------------------------
 
@@ -1891,6 +2184,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_second_pass(pack_side, ledger, receipts))
     if "recorded-receipt-residual" in sections:
         results.append(check_recorded_receipt_residual(pack_side, receipts))
+    if "operand-order" in sections:
+        results.append(check_operand_order(pack_side, ledger, receipts))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -1961,7 +2256,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="second-pass specialization of second_pass_specialization.py")
     g.add_argument("--recorded-receipt-residual", action="store_true",
                    help="recorded-receipt residual of recorded_receipt_residual.py")
-    g.add_argument("--all", action="store_true", help="all seven (default)")
+    g.add_argument("--operand-order", action="store_true",
+                   help="operand-order / unstated-hypothesis scan of operand_order_hypothesis_scan.py")
+    g.add_argument("--all", action="store_true", help="all eight (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -1978,9 +2275,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["second-pass"]
     elif args.recorded_receipt_residual:
         sections = ["recorded-receipt-residual"]
+    elif args.operand_order:
+        sections = ["operand-order"]
     else:
         sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline", "second-pass",
-                    "recorded-receipt-residual"]
+                    "recorded-receipt-residual", "operand-order"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)

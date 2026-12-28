@@ -164,7 +164,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "36d2a7d5c3af1dc0898b08f9ae54f8847ac5cead4db61846744d8f368dc3c4d1",
+        "ec1db7b0c75d1a73bae705028411c229d37df39c0435104ffaa59ea99ae8d844",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
@@ -201,6 +201,12 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
         ("six recorded receipts", "6/6", "18/18", "Schema gaps: 0", "Recording gaps: 0",
          "neither a schema gap nor a recording gap", "uncovered stages",
          "receipt_transcription", "upstream_solver_execution"),
+    ),
+    StatementAnchor(
+        "C26", "pack_side/operand_order_hypothesis_scan_note.md",
+        "aced1369c215f179fbbff2dafa96323328487535366b2ba6e3661fa5c3498e9f",
+        ("declared parameters", "50000", "100000", "200000", "1000000", "5040", "720", "3360", "480", "uncovered stages",
+         "probe_selection", "upstream_solver_execution"),
     ),
 )
 
