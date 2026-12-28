@@ -24,6 +24,10 @@ with the anchors the claim-to-recheck audit states:
   row-by-row equivalence of the original and specialized residual rule sets
   on the 136 ledger and the recorded receipts, and the uncovered stages,
   recomputed from the CSV, the receipts, and the rule-set specs;
+* (g) the recorded-receipt residual of recorded_receipt_residual.py: for each
+  of the six recorded receipts, the fields needed by the three unmatched
+  receipt clauses, whether each needed field is present, and whether any
+  non-match is a schema gap or a recording gap, recomputed from the receipts;
 * (c) the non-split specialization outputs of residual_dual_specialize.py on
   the 136 ledger and on the six recorded receipts, with and without a dynamic
   field, and the split-record digests, re-evaluated from the hashed rule-set
@@ -1619,6 +1623,251 @@ def check_second_pass(pack_side: Path = HERE, ledger: Path = LEDGER,
     return ch
 
 # ---------------------------------------------------------------------------
+# (g) recorded-receipt residual
+# ---------------------------------------------------------------------------
+
+RR_FORMAT = "pack-side.recorded-receipt-residual.v0"
+RR_SCHEMA_KEYS = frozenset({
+    "schema", "file", "thesis", "y_shape", "FACE_BUNDLE", "PAIR", "SINK",
+    "R_event", "R_event_gate", "ness", "seed", "holonomy_mean", "holonomy_rms",
+    "coupling", "theta_dot", "load_final", "load_floor", "contain_E_end",
+    "final_global_E", "final_ema", "gate_frac_on", "y0_mean", "nfev", "success",
+    "pump_live", "Qstar", "center",
+})
+RR_TARGETS = ("hold-run-not-successful", "close-pump-live", "hold-load-above-soft-threshold")
+RR_ABSENT_KEYS = ("Qstar", "center")
+RR_UNCOVERED = (
+    ("receipt_file_reading",
+     "the recorded receipts are read as JSON lines before any clause is evaluated"),
+    ("receipt_transcription",
+     "each recorded receipt is a transcription of a printed kernel receipt, which is not rechecked"),
+    ("rule_table_parsing",
+     "the receipt rule set is restated here as a declared table"),
+    ("schema_text_reading",
+     "the schema key list is restated here from receipt.schema.md and the schema text is not parsed"),
+    ("python_runtime_and_stdlib",
+     "the evaluation runs on the Python interpreter and standard library"),
+    ("report_rendering",
+     "the text and JSON rendering of this record is not compared"),
+    ("upstream_solver_execution",
+     "the kernel runs that printed the receipts are not rerun or checked here"),
+)
+RR_VERDICT_FALSE = (
+    "the three unmatched clauses are decidable on every recorded receipt and false "
+    "because the recorded values do not satisfy them; no needed field is absent, so "
+    "the non-match is neither a schema gap nor a recording gap"
+)
+
+
+def _rr_atom(field: str, op: str, want: Any, rec: dict[str, Any]) -> str:
+    if field not in rec:
+        return "unknown"
+    have = rec[field]
+    if op == "==":
+        ok = have == want and _type_name(have) == _type_name(want)
+    elif op == ">":
+        ok = have > want
+    else:
+        raise PackVerifyError("unsupported operator %r" % op)
+    return "true" if ok else "false"
+
+
+def _rr_clause(clause: dict[str, Any], rec: dict[str, Any]) -> str:
+    vals = [_rr_atom(a["field"], a["op"], a["value"], rec) for a in clause["atoms"]]
+    if "false" in vals:
+        return "false"
+    if "unknown" in vals:
+        return "unknown"
+    return "true"
+
+
+def _rr_decision(rec: dict[str, Any]) -> tuple[str, str | None]:
+    pending = False
+    for c in RECEIPT_SPEC["clauses"]:
+        v = _rr_clause(c, rec)
+        if v == "false":
+            continue
+        if v == "unknown":
+            pending = True
+            continue
+        if pending:
+            return "open", None
+        return ("closed" if c["verdict"] == "close" else "held"), c["name"]
+    return ("held" if pending else "open"), None
+
+
+def recompute_recorded_receipt_residual(receipts: Path = RECEIPTS) -> dict[str, Any]:
+    items = list(read_receipts(receipts).items())
+    clauses = {c["name"]: c for c in RECEIPT_SPEC["clauses"]}
+    usage = {c["name"]: {"true": 0, "false": 0, "unknown": 0} for c in RECEIPT_SPEC["clauses"]}
+    per_receipt = []
+    for key, rec in items:
+        for c in RECEIPT_SPEC["clauses"]:
+            usage[c["name"]][_rr_clause(c, rec)] += 1
+        outcome, decided = _rr_decision(rec)
+        rows = []
+        for name in RR_TARGETS:
+            c = clauses[name]
+            fields = []
+            for a in c["atoms"]:
+                present = a["field"] in rec
+                fields.append({
+                    "field": a["field"],
+                    "op": a["op"],
+                    "expected": a["value"],
+                    "in_schema": a["field"] in RR_SCHEMA_KEYS,
+                    "present": present,
+                    "recorded_value": rec[a["field"]] if present else None,
+                    "atom_value": _rr_atom(a["field"], a["op"], a["value"], rec),
+                })
+            value = _rr_clause(c, rec)
+            absent = [f for f in fields if not f["present"]]
+            if not absent:
+                gap = "none"
+            elif any(not f["in_schema"] for f in absent):
+                gap = "schema_gap"
+            else:
+                gap = "recording_gap"
+            if value == "unknown":
+                reason = gap
+            elif value == "false":
+                reason = "recorded_value_does_not_satisfy_clause"
+            else:
+                reason = "clause_matches"
+            rows.append({
+                "clause": name,
+                "verdict": c["verdict"],
+                "fields_needed": [f["field"] for f in fields],
+                "fields": fields,
+                "clause_value": value,
+                "decidable": value != "unknown",
+                "absence_gap": gap,
+                "non_match_reason": reason,
+            })
+        per_receipt.append({
+            "key": key,
+            "keys_present": len(rec),
+            "schema_keys_absent": sorted(RR_SCHEMA_KEYS - set(rec)),
+            "outcome": outcome,
+            "decided_by": decided,
+            "clauses": rows,
+        })
+    n = len(items)
+    unmatched = [c["name"] for c in RECEIPT_SPEC["clauses"]
+                 if usage[c["name"]]["true"] == 0 and usage[c["name"]]["unknown"] == 0]
+    pairs = [c for r in per_receipt for c in r["clauses"]]
+    closed_by: dict[str, int] = {}
+    for c in RECEIPT_SPEC["clauses"]:
+        k = sum(1 for r in per_receipt if r["decided_by"] == c["name"])
+        if c["verdict"] == "close" and k:
+            closed_by[c["name"]] = k
+    summary = {
+        "receipts": n,
+        "closed": sum(1 for r in per_receipt if r["outcome"] == "closed"),
+        "held": sum(1 for r in per_receipt if r["outcome"] == "held"),
+        "open": sum(1 for r in per_receipt if r["outcome"] == "open"),
+        "closed_by": closed_by,
+        "unmatched_clauses": unmatched,
+        "target_clause_receipt_pairs": len(pairs),
+        "pairs_decidable": sum(1 for c in pairs if c["decidable"]),
+        "pairs_false": sum(1 for c in pairs if c["clause_value"] == "false"),
+        "pairs_unknown": sum(1 for c in pairs if c["clause_value"] == "unknown"),
+        "schema_gaps": sum(1 for c in pairs if c["absence_gap"] == "schema_gap"),
+        "recording_gaps": sum(1 for c in pairs if c["absence_gap"] == "recording_gap"),
+        "pairs_without_absence": sum(1 for c in pairs if c["absence_gap"] == "none"),
+    }
+    needed = sorted({a["field"] for name in RR_TARGETS for a in clauses[name]["atoms"]})
+    uncovered = [{"stage": a, "why": b} for a, b in RR_UNCOVERED]
+    problems = []
+    if tuple(unmatched) != RR_TARGETS:
+        problems.append("unmatched clauses differ from the three recorded clauses")
+    if not uncovered:
+        problems.append("uncovered_stages is empty")
+    all_false = summary["pairs_unknown"] == 0 and summary["pairs_false"] == len(pairs)
+    return {
+        "format": RR_FORMAT,
+        "ok": not problems,
+        "problems": problems,
+        "receipts_sha256": hashlib.sha256(receipts.read_bytes()).hexdigest(),
+        "rule_order": [c["name"] for c in RECEIPT_SPEC["clauses"]],
+        "target_clauses": [
+            {"clause": name,
+             "fields_needed": [a["field"] for a in clauses[name]["atoms"]],
+             "atoms": [dict(a) for a in clauses[name]["atoms"]]}
+            for name in RR_TARGETS
+        ],
+        "fields_needed_by_target_clauses": needed,
+        "absent_schema_keys": {
+            "keys": list(RR_ABSENT_KEYS),
+            "absent_on_receipts": {k: sum(1 for _, rec in items if k not in rec) for k in RR_ABSENT_KEYS},
+            "needed_by_target_clauses": [k for k in RR_ABSENT_KEYS if k in needed],
+        },
+        "clause_usage": usage,
+        "per_receipt": per_receipt,
+        "summary": summary,
+        "verdict": RR_VERDICT_FALSE if all_false else
+        "at least one target clause is not decided false on every recorded receipt",
+        "uncovered_stages": uncovered,
+        "uncovered_stages_note": "this record covers only the evaluation of the three clauses "
+                                 "on the recorded receipts; the stages listed here are not covered",
+    }
+
+
+def check_recorded_receipt_residual(pack_side: Path = HERE, receipts: Path = RECEIPTS) -> Checks:
+    ch = Checks("recorded-receipt-residual")
+    try:
+        mine = recompute_recorded_receipt_residual(receipts)
+    except PackVerifyError as exc:
+        ch.fail("C25", "inputs readable", str(exc))
+        return ch
+    s = mine["summary"]
+    ch.expect("C25", "recomputed receipts closed, held, open",
+              (s["receipts"], s["closed"], s["held"], s["open"]), (6, 6, 0, 0))
+    ch.expect("C25", "recomputed unmatched clauses", tuple(s["unmatched_clauses"]), RR_TARGETS)
+    ch.expect("C25", "recomputed target pairs, decidable, false",
+              (s["target_clause_receipt_pairs"], s["pairs_decidable"], s["pairs_false"]), (18, 18, 18))
+    ch.expect("C25", "recomputed schema gaps and recording gaps",
+              (s["schema_gaps"], s["recording_gaps"], s["pairs_without_absence"]), (0, 0, 18))
+    ch.expect("C25", "recomputed absent schema keys not needed by the three clauses",
+              (mine["absent_schema_keys"]["absent_on_receipts"],
+               mine["absent_schema_keys"]["needed_by_target_clauses"]),
+              ({"Qstar": 6, "center": 6}, []))
+    ch.expect("C25", "declared uncovered stages non-empty", len(mine["uncovered_stages"]) > 0, True)
+    code, out = run_target(("recorded_receipt_residual.py", "--json"), pack_side)
+    ch.expect("C25", "recorded_receipt_residual.py exit code", code, 0)
+    try:
+        printed = json.loads(out)
+    except ValueError:
+        ch.fail("C25", "printed record is JSON", "not valid JSON")
+        return ch
+    if not isinstance(printed, dict):
+        ch.fail("C25", "printed record shape", "unexpected shape")
+        return ch
+    ch.expect("C25", "printed format", printed.get("format"), RR_FORMAT)
+    for key in ("ok", "problems", "receipts_sha256", "rule_order", "target_clauses",
+                "fields_needed_by_target_clauses", "absent_schema_keys", "clause_usage",
+                "per_receipt", "summary", "verdict", "uncovered_stages", "uncovered_stages_note"):
+        ch.expect("C25", "printed " + key + " equals recomputed", printed.get(key), mine[key])
+    stages = printed.get("uncovered_stages")
+    ch.expect("C25", "printed uncovered_stages non-empty",
+              isinstance(stages, list) and len(stages) > 0, True)
+    ch.expect("C25", "printed uncovered_stages match declared boundary",
+              [x.get("stage") for x in stages] if isinstance(stages, list) else None,
+              [a for a, _ in RR_UNCOVERED])
+    code, text = run_target(("recorded_receipt_residual.py", "--verify"), pack_side)
+    ch.expect("C25", "recorded_receipt_residual.py --verify exit code", code, 0)
+    ch.expect("C25", "text report states pair counts",
+              "clause-receipt pairs: 18  decidable: 18  false: 18  unknown: 0" in text, True)
+    ch.expect("C25", "text report states absence counts",
+              "absence: schema gaps 0  recording gaps 0  no absence 18" in text, True)
+    ch.expect("C25", "text report states verify ok", "verify: ok" in text, True)
+    ch.expect("C25", "text report lists every uncovered stage",
+              all(any(line.strip().startswith(a + ":") for line in text.splitlines())
+                  for a, _ in RR_UNCOVERED), True)
+    return ch
+
+
+# ---------------------------------------------------------------------------
 # Record and CLI
 # ---------------------------------------------------------------------------
 
@@ -1640,6 +1889,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_prefix_baseline(pack_side, ledger))
     if "second-pass" in sections:
         results.append(check_second_pass(pack_side, ledger, receipts))
+    if "recorded-receipt-residual" in sections:
+        results.append(check_recorded_receipt_residual(pack_side, receipts))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -1708,7 +1959,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="prefix-baseline attribution of prefix_baseline_attribution.py")
     g.add_argument("--second-pass", action="store_true",
                    help="second-pass specialization of second_pass_specialization.py")
-    g.add_argument("--all", action="store_true", help="all six (default)")
+    g.add_argument("--recorded-receipt-residual", action="store_true",
+                   help="recorded-receipt residual of recorded_receipt_residual.py")
+    g.add_argument("--all", action="store_true", help="all seven (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -1723,8 +1976,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["prefix-baseline"]
     elif args.second_pass:
         sections = ["second-pass"]
+    elif args.recorded_receipt_residual:
+        sections = ["recorded-receipt-residual"]
     else:
-        sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline", "second-pass"]
+        sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline", "second-pass",
+                    "recorded-receipt-residual"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)

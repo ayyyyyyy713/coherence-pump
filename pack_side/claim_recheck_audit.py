@@ -101,6 +101,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C22": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C23": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C24": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C25": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -756,6 +757,37 @@ CLAIMS: tuple[Claim, ...] = (
             "marker(s); otherwise not-yet-falsified"
         ),
     ),
+    Claim(
+        "C25",
+        "pack_side/recorded_receipt_residual_note.md",
+        "Recorded-receipt residual on the six recorded receipts: the three unmatched "
+        "receipt clauses (hold-run-not-successful, close-pump-live, "
+        "hold-load-above-soft-threshold) are decidable and false on 18/18 "
+        "clause-receipt pairs, with 0 schema gaps and 0 recording gaps; Qstar and "
+        "center are absent on 6/6 receipts and are not needed by the three clauses; "
+        "7 uncovered stages are listed beside the verdict.",
+        EXECUTABLE,
+        (
+            Step(
+                ("recorded_receipt_residual.py", "--verify"),
+                0,
+                (
+                    "receipts: 6  closed: 6  held: 0  open: 0",
+                    "unmatched clauses: hold-run-not-successful, close-pump-live, hold-load-above-soft-threshold",
+                    "clause-receipt pairs: 18  decidable: 18  false: 18  unknown: 0",
+                    "absence: schema gaps 0  recording gaps 0  no absence 18",
+                    "absent schema keys needed by the three clauses: (none)",
+                    "uncovered stages (7):",
+                    "verify: ok",
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 recorded_receipt_residual.py --verify: exit code "
+            "is not 0, the command cannot run, stdout lacks any of the 7 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
 )
 
 
@@ -954,6 +986,7 @@ SEPARATE_PACK_CLAIMS = {
     "C22": "open-rows",
     "C23": "prefix-baseline",
     "C24": "second-pass",
+    "C25": "recorded-receipt-residual",
 }
 
 

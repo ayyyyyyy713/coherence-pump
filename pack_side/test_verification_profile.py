@@ -44,6 +44,7 @@ EXPECTED = {
     "C22": ("separate-verifier", "claim-output", True, 9),
     "C23": ("separate-verifier", "claim-output", True, 8),
     "C24": ("separate-verifier", "claim-output", True, 8),
+    "C25": ("separate-verifier", "claim-output", True, 8),
 }
 
 
@@ -79,7 +80,7 @@ class TestLiveProfiles(unittest.TestCase):
 
     def test_every_live_row_has_exact_expected_profile(self):
         self.assertTrue(self.record["ok"])
-        self.assertEqual(len(self.record["claims"]), 24)
+        self.assertEqual(len(self.record["claims"]), 25)
         for r in self.record["claims"]:
             p = r["profile"]
             got = (p["checked_by"], p["reaches"], p["non_empty"], p["checks_compared"])
@@ -112,12 +113,12 @@ class TestLiveProfiles(unittest.TestCase):
 
     def test_summary_profile_counts(self):
         s = self.record["summary"]
-        self.assertEqual(s["checked_by"], {"self-replay": 0, "separate-verifier": 15, "none": 9})
-        self.assertEqual(s["reaches"], {"claim-output": 13, "source-note": 2, "repo-note-only": 9})
-        self.assertEqual(s["executable_non_empty"], 15)
+        self.assertEqual(s["checked_by"], {"self-replay": 0, "separate-verifier": 16, "none": 9})
+        self.assertEqual(s["reaches"], {"claim-output": 14, "source-note": 2, "repo-note-only": 9})
+        self.assertEqual(s["executable_non_empty"], 16)
         self.assertEqual(s["executable_empty"], 0)
         self.assertEqual(s["human_reviewed_yes"], 0)
-        self.assertEqual(s["human_reviewed_no"], 24)
+        self.assertEqual(s["human_reviewed_no"], 25)
 
     def test_vocabulary_is_closed_and_documented(self):
         self.assertEqual(cra.CHECKED_BY_VALUES, ("self-replay", "separate-verifier", "none"))
@@ -171,7 +172,7 @@ class TestRegistryFailClosed(unittest.TestCase):
         with self.assertRaises(cra.AuditError):
             cra.audit(profiles=p)
         with self.assertRaises(cra.AuditError):
-            cra.audit(profiles=_profiles(C25=("self-replay", "claim-output")))
+            cra.audit(profiles=_profiles(C26=("self-replay", "claim-output")))
 
     def test_executable_with_checked_by_none_fails_closed(self):
         with self.assertRaises(cra.AuditError):
@@ -212,7 +213,7 @@ class TestRuntimeEmptyCheck(unittest.TestCase):
         self.assertFalse(row["profile"]["non_empty"])
         self.assertEqual(row["profile"]["checks_compared"], 0)
         self.assertTrue(any("empty check" in p for p in row["problems"]), row["problems"])
-        self.assertEqual(rec["summary"]["executable_empty"], 15)
+        self.assertEqual(rec["summary"]["executable_empty"], 16)
         self.assertEqual(rec["summary"]["executable_non_empty"], 0)
 
     def test_ran_but_wrong_output_is_not_empty(self):
@@ -253,7 +254,7 @@ class TestRepeatRuns(unittest.TestCase):
         a, b = self.run_cli(), self.run_cli()
         self.assertEqual(a.returncode, 0)
         self.assertEqual(a.stdout, b.stdout)
-        self.assertIn("verification profile: checked_by self-replay 0  separate-verifier 15  none 9", a.stdout)
+        self.assertIn("verification profile: checked_by self-replay 0  separate-verifier 16  none 9", a.stdout)
         self.assertIn("checked_by=separate-verifier  reaches=source-note", a.stdout)
 
     def test_json_repeat_identical_and_carries_profile(self):
