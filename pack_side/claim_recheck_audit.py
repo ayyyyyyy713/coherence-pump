@@ -100,6 +100,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C21": (SEPARATE_VERIFIER, SOURCE_NOTE),
     "C22": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C23": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C24": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -724,6 +725,37 @@ CLAIMS: tuple[Claim, ...] = (
             "marker(s); otherwise not-yet-falsified"
         ),
     ),
+    Claim(
+        "C24",
+        "pack_side/second_pass_specialization_note.md",
+        "Second-pass specialization of the 136-ledger rule set (7 clauses) and the "
+        "recorded-receipt rule set (6 clauses): each pass-1 residual rule set has "
+        "2 clauses, pass 2 changes nothing (fixpoint on both rule sets), and the "
+        "original and specialized residual rule sets agree on 97/97 ledger rows "
+        "and 6/6 recorded receipts with 0 mismatches; 6 uncovered stages are "
+        "listed beside the equivalence verdict.",
+        EXECUTABLE,
+        (
+            Step(
+                ("second_pass_specialization.py", "--verify"),
+                0,
+                (
+                    "ledger (ledger_136_rules(100000)):",
+                    "specialized residual rule set: 2  close-pre-branch-exit, close-charge-within-bound",
+                    "specialized residual rule set: 2  close-deferred-holonomy-withheld, close-live-empty-sink",
+                    "equivalence summary: ledger 97/97 equivalent, mismatches 0; receipts 6/6 equivalent, mismatches 0",
+                    "fixpoint on both rule sets: True",
+                    "uncovered stages (6):",
+                    "verify: ok",
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 second_pass_specialization.py --verify: exit code "
+            "is not 0, the command cannot run, stdout lacks any of the 7 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
 )
 
 
@@ -921,6 +953,7 @@ SEPARATE_PACK_CLAIMS = {
     "C10": "specialize",
     "C22": "open-rows",
     "C23": "prefix-baseline",
+    "C24": "second-pass",
 }
 
 

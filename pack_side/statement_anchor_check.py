@@ -164,7 +164,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "9b93ae7f73addcb71448e6e6944f2c68af73135e92cd5af7b12f97835176536b",
+        "05c1b9d76ac58568fa4173a5996aedc14943a38db960028594ccf09cad71f25a",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
@@ -188,6 +188,12 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
         ("136 ledger", "97 rows", "41 closed", "56 open", "36 rows, 30 open and 6 closed",
          "18 prefix_attributed and 12 prefix_plus_suffix_excess", "902423/669141",
          "90281/60831", "taken as recorded"),
+    ),
+    StatementAnchor(
+        "C24", "pack_side/second_pass_specialization_note.md",
+        "6158bac2bbf0a466af113526e4ec0f2a04f8b3228ca5b3e1c325a66794956458",
+        ("136 ledger", "97/97", "6/6", "Mismatches: 0", "fixpoint", "uncovered stages",
+         "ledger_csv_reading", "upstream_solver_execution"),
     ),
 )
 

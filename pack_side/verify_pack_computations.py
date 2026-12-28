@@ -19,6 +19,11 @@ with the anchors the claim-to-recheck audit states:
 * (e) the prefix-baseline attribution of prefix_baseline_attribution.py: the 36
   perturbed-suffix rows of the 136 ledger set beside the six recorded
   prefix-only baseline charges, recomputed from the CSV and the ledger spec;
+* (f) the second-pass specialization of second_pass_specialization.py: each
+  rule set specialized on its own clause usage, the pass-2 fixpoint, the
+  row-by-row equivalence of the original and specialized residual rule sets
+  on the 136 ledger and the recorded receipts, and the uncovered stages,
+  recomputed from the CSV, the receipts, and the rule-set specs;
 * (c) the non-split specialization outputs of residual_dual_specialize.py on
   the 136 ledger and on the six recorded receipts, with and without a dynamic
   field, and the split-record digests, re-evaluated from the hashed rule-set
@@ -1381,6 +1386,239 @@ def check_prefix_baseline(pack_side: Path = HERE, ledger: Path = LEDGER) -> Chec
     return ch
 
 # ---------------------------------------------------------------------------
+# (f) Second-pass specialization, recomputed in lockstep from the CSV, the
+#     receipts, and the rule-set specs
+# ---------------------------------------------------------------------------
+
+SECOND_PASS_FORMAT = "pack-side.second-pass-specialization.v0"
+SECOND_PASS_UNCOVERED = (
+    ("ledger_csv_reading",
+     "the ledger CSV is read by residual_ledger.load_ledger before either rule set runs"),
+    ("receipt_file_reading",
+     "the recorded receipts are read by residual_dual_specialize.load_receipts"),
+    ("rule_table_parsing",
+     "both rule sets are built in Python by ledger_136_rules and receipt_v0_rules"),
+    ("python_runtime_and_stdlib",
+     "both evaluations run on the same Python interpreter and standard library"),
+    ("report_rendering",
+     "the text and JSON rendering of this record is not compared"),
+    ("upstream_solver_execution",
+     "the solver that produced the ledger rows is not rerun or checked here"),
+)
+
+
+def _sp_classify(records: dict[str, dict[str, Any]], clauses: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for key in sorted(records):
+        rec = records[key]
+        values = {c["name"]: clause_holds(c, rec, frozenset()) for c in clauses}
+        pending: list[str] = []
+        decided = None
+        for c in clauses:
+            v = values[c["name"]]
+            if v is False:
+                continue
+            if v == UNKNOWN:
+                pending.append(c["name"])
+                continue
+            decided = c
+            break
+        if decided is not None and not pending:
+            outcome = "closed" if decided["verdict"] == "close" else "held"
+            out[key] = {"outcome": outcome, "decided_by": decided["name"], "pending": [], "then": None}
+        else:
+            out[key] = {"outcome": "open", "decided_by": None, "pending": list(pending),
+                        "then": decided["name"] if decided else None}
+    return out
+
+
+def _sp_usage(records: dict[str, dict[str, Any]], clauses: list[dict[str, Any]],
+              dropped: list[str]) -> dict[str, Any]:
+    res = evaluate(records, {"clauses": clauses}, ())
+    fired = {n: k for n, k in res["fired"]}
+    shadowed = list(res["shadowed"])
+    unmatched = list(res["unmatched"])
+    return {
+        "n_clauses": len(clauses),
+        "active": [c["name"] for c in clauses if fired[c["name"]] > 0],
+        "shadowed": shadowed,
+        "unmatched": unmatched,
+        "undecidable": [n for n, _ in res["undecidable"]],
+        "dropped": list(dropped),
+        "fired": {c["name"]: fired[c["name"]] for c in clauses},
+        "rules_sha256": sha_obj(clauses),
+    }
+
+
+def _sp_counts(cls: dict[str, dict[str, Any]]) -> dict[str, int]:
+    return {k: sum(1 for v in cls.values() if v["outcome"] == k) for k in ("closed", "held", "open")}
+
+
+def _sp_equivalence(records: dict[str, dict[str, Any]], original: list[dict[str, Any]],
+                    specialized: list[dict[str, Any]]) -> dict[str, Any]:
+    a = _sp_classify(records, original)
+    b = _sp_classify(records, specialized)
+    rows = []
+    mismatches = 0
+    for key in sorted(a):
+        same_outcome = a[key]["outcome"] == b[key]["outcome"]
+        same_clause = (a[key]["decided_by"], a[key]["pending"], a[key]["then"]) == (
+            b[key]["decided_by"], b[key]["pending"], b[key]["then"])
+        same_bytes = canon(a[key]) == canon(b[key])
+        ok = same_outcome and same_clause and same_bytes
+        mismatches += 0 if ok else 1
+        rows.append({
+            "key": key,
+            "original": a[key],
+            "specialized": b[key],
+            "same_outcome": same_outcome,
+            "same_deciding_clause_or_residual_program": same_clause,
+            "byte_identical_classification": same_bytes,
+            "equivalent": ok,
+        })
+    ca, cb = _sp_counts(a), _sp_counts(b)
+    return {
+        "rows": len(rows),
+        "equivalent_rows": len(rows) - mismatches,
+        "mismatches": mismatches,
+        "counts_original": ca,
+        "counts_specialized": cb,
+        "counts_identical": ca == cb,
+        "byte_identical_classification": canon(a) == canon(b),
+        "equivalent": mismatches == 0 and ca == cb and canon(a) == canon(b),
+        "per_row": rows,
+    }
+
+
+def _sp_rule_set(name: str, records: dict[str, dict[str, Any]],
+                 clauses: list[dict[str, Any]]) -> dict[str, Any]:
+    u1 = _sp_usage(records, clauses, [])
+    drop1 = [c["name"] for c in clauses if c["name"] in set(u1["shadowed"]) | set(u1["unmatched"])]
+    residual1 = [c for c in clauses if c["name"] not in drop1]
+    u2 = _sp_usage(records, residual1, drop1)
+    drop2 = [c["name"] for c in residual1 if c["name"] in set(u2["shadowed"]) | set(u2["unmatched"])]
+    residual2 = [c for c in residual1 if c["name"] not in drop2]
+    names1 = [c["name"] for c in residual1]
+    names2 = [c["name"] for c in residual2]
+    fixpoint = names1 == names2 and not drop2
+    return {
+        "rule_set": name,
+        "original_clauses": [c["name"] for c in clauses],
+        "original_clause_count": len(clauses),
+        "pass_1": u1,
+        "specialized_residual_rule_set": names1,
+        "pass_1_clause_count": len(names1),
+        "pass_2": u2,
+        "pass_2_residual_rule_set": names2,
+        "pass_2_clause_count": len(names2),
+        "pass_2_dropped": drop2,
+        "fixpoint": fixpoint,
+        "pass_2_changes_residual": not fixpoint,
+        "equivalence": _sp_equivalence(records, clauses, residual1),
+    }
+
+
+def recompute_second_pass(ledger: Path = LEDGER, receipts: Path = RECEIPTS) -> dict[str, Any]:
+    rows = read_ledger(ledger)
+    led = _sp_rule_set("ledger_136_rules(100000)", ledger_inputs(rows), LEDGER_SPEC["clauses"])
+    rcp = _sp_rule_set("receipt_v0_rules()", read_receipts(receipts), RECEIPT_SPEC["clauses"])
+    problems = []
+    for part in (led, rcp):
+        if not part["equivalence"]["equivalent"]:
+            problems.append("%s: original and specialized rule sets are not equivalent"
+                            % part["rule_set"])
+        if not part["fixpoint"]:
+            problems.append("%s: pass 2 changes the residual rule set" % part["rule_set"])
+    uncovered = [{"stage": a, "why": b} for a, b in SECOND_PASS_UNCOVERED]
+    if not uncovered:
+        problems.append("uncovered_stages is empty")
+    return {
+        "format": SECOND_PASS_FORMAT,
+        "ok": not problems,
+        "problems": problems,
+        "declared_bound": 100000,
+        "ledger": led,
+        "receipts": rcp,
+        "equivalence_summary": {
+            "ledger_rows": led["equivalence"]["rows"],
+            "ledger_equivalent_rows": led["equivalence"]["equivalent_rows"],
+            "ledger_mismatches": led["equivalence"]["mismatches"],
+            "receipts": rcp["equivalence"]["rows"],
+            "receipts_equivalent": rcp["equivalence"]["equivalent_rows"],
+            "receipt_mismatches": rcp["equivalence"]["mismatches"],
+        },
+        "fixpoint_both": led["fixpoint"] and rcp["fixpoint"],
+        "uncovered_stages": uncovered,
+        "uncovered_stages_note": "the equivalence records cover only the evaluation of the two "
+                                 "rule sets on the recorded inputs; the stages listed here are "
+                                 "not covered",
+    }
+
+
+def check_second_pass(pack_side: Path = HERE, ledger: Path = LEDGER,
+                      receipts: Path = RECEIPTS) -> Checks:
+    ch = Checks("second-pass")
+    try:
+        mine = recompute_second_pass(ledger, receipts)
+    except PackVerifyError as exc:
+        ch.fail("C24", "inputs readable", str(exc))
+        return ch
+    s = mine["equivalence_summary"]
+    ch.expect("C24", "recomputed ledger equivalence",
+              (s["ledger_equivalent_rows"], s["ledger_rows"], s["ledger_mismatches"]), (97, 97, 0))
+    ch.expect("C24", "recomputed receipt equivalence",
+              (s["receipts_equivalent"], s["receipts"], s["receipt_mismatches"]), (6, 6, 0))
+    ch.expect("C24", "recomputed ledger clause counts original, pass 1, pass 2",
+              (mine["ledger"]["original_clause_count"], mine["ledger"]["pass_1_clause_count"],
+               mine["ledger"]["pass_2_clause_count"]), (7, 2, 2))
+    ch.expect("C24", "recomputed receipt clause counts original, pass 1, pass 2",
+              (mine["receipts"]["original_clause_count"], mine["receipts"]["pass_1_clause_count"],
+               mine["receipts"]["pass_2_clause_count"]), (6, 2, 2))
+    ch.expect("C24", "recomputed fixpoint on both rule sets", mine["fixpoint_both"], True)
+    ch.expect("C24", "declared uncovered stages non-empty", len(mine["uncovered_stages"]) > 0, True)
+    code, out = run_target(("second_pass_specialization.py", "--json"), pack_side)
+    ch.expect("C24", "second_pass_specialization.py exit code", code, 0)
+    try:
+        printed = json.loads(out)
+    except ValueError:
+        ch.fail("C24", "printed record is JSON", "not valid JSON")
+        return ch
+    if not isinstance(printed, dict):
+        ch.fail("C24", "printed record shape", "unexpected shape")
+        return ch
+    ch.expect("C24", "printed format", printed.get("format"), SECOND_PASS_FORMAT)
+    for key in ("ok", "problems", "declared_bound", "ledger", "receipts", "equivalence_summary",
+                "fixpoint_both", "uncovered_stages", "uncovered_stages_note"):
+        ch.expect("C24", "printed " + key + " equals recomputed", printed.get(key), mine[key])
+    for key in ("ledger", "receipts"):
+        p = printed.get(key) if isinstance(printed.get(key), dict) else {}
+        m = mine[key]
+        for field in ("pass_1", "pass_2", "specialized_residual_rule_set", "fixpoint",
+                      "pass_2_dropped"):
+            ch.expect("C24", "lockstep " + key + " " + field,
+                      p.get(field), m[field])
+        pe = p.get("equivalence") if isinstance(p.get("equivalence"), dict) else {}
+        ch.expect("C24", "lockstep " + key + " per-row classification",
+                  pe.get("per_row"), m["equivalence"]["per_row"])
+    stages = printed.get("uncovered_stages")
+    ch.expect("C24", "printed uncovered_stages non-empty",
+              isinstance(stages, list) and len(stages) > 0, True)
+    ch.expect("C24", "printed uncovered_stages match declared boundary",
+              [x.get("stage") for x in stages] if isinstance(stages, list) else None,
+              [a for a, _ in SECOND_PASS_UNCOVERED])
+    code, text = run_target(("second_pass_specialization.py", "--verify"), pack_side)
+    ch.expect("C24", "second_pass_specialization.py --verify exit code", code, 0)
+    ch.expect("C24", "text report states equivalence summary",
+              "equivalence summary: ledger 97/97 equivalent, mismatches 0; receipts 6/6 "
+              "equivalent, mismatches 0" in text, True)
+    ch.expect("C24", "text report states fixpoint", "fixpoint on both rule sets: True" in text, True)
+    ch.expect("C24", "text report states verify ok", "verify: ok" in text, True)
+    ch.expect("C24", "text report lists every uncovered stage",
+              all(any(line.strip().startswith(a + ":") for line in text.splitlines())
+                  for a, _ in SECOND_PASS_UNCOVERED), True)
+    return ch
+
+# ---------------------------------------------------------------------------
 # Record and CLI
 # ---------------------------------------------------------------------------
 
@@ -1400,6 +1638,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_open_rows(pack_side, ledger))
     if "prefix-baseline" in sections:
         results.append(check_prefix_baseline(pack_side, ledger))
+    if "second-pass" in sections:
+        results.append(check_second_pass(pack_side, ledger, receipts))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -1466,7 +1706,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="open-row residual structure of open_row_residual_structure.py")
     g.add_argument("--prefix-baseline", action="store_true",
                    help="prefix-baseline attribution of prefix_baseline_attribution.py")
-    g.add_argument("--all", action="store_true", help="all five (default)")
+    g.add_argument("--second-pass", action="store_true",
+                   help="second-pass specialization of second_pass_specialization.py")
+    g.add_argument("--all", action="store_true", help="all six (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -1479,8 +1721,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["open-rows"]
     elif args.prefix_baseline:
         sections = ["prefix-baseline"]
+    elif args.second_pass:
+        sections = ["second-pass"]
     else:
-        sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline"]
+        sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline", "second-pass"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)
