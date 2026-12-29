@@ -122,6 +122,16 @@ Moved from neighbors.md by the 2026-11-23 hygiene pass. Original numbers kept fo
 
 **Status:** Engineering reference (Lean 4 Kepler conjecture with an explicit compiled-code and GPU trust inventory, source-reported at `arxiv-v1`, not built locally; the pure-Lean checker has not yet run to completion). No residual face claimed. No coherence_pump kernel, clock, gate or receipt change. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
 
+## Jean-Christophe Léchenet: mechanized dominator tree certification by a Rocq-proved validator in CompCertSSA
+
+**Source:** Jean-Christophe Léchenet, “Mechanized Dominator Tree Certification.” Proceedings of the 15th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP ’26), pp. 143–156. DOI 10.1145/3779031.3779107. https://doi.org/10.1145/3779031.3779107 Pinned: the official CPP 2026 artefact on Zenodo, version DOI 10.5281/zenodo.17795214. https://doi.org/10.5281/zenodo.17795214 The concept record is DOI 10.5281/zenodo.17795213. This is the single cut read here; nothing here is read across versions. The DataCite metadata names Léchenet as creator, records the relation IsSupplementTo 10.1145/3779031.3779107, and gives the license as INRIA Non-Commercial License Agreement. Artefact metadata was read via DataCite and paper metadata via Crossref; the artefact was not downloaded or rebuilt locally.
+
+**Loop:** an untrusted fast dominator computation and its dominator certificate → cut by a Rocq-proved validator of dominators inside the CompCertSSA verified compiler, following the Georgiadis–Tarjan (2016) certificate method → cut against what stays outside the validator. The untrusted fast dominator computation is accepted only if the validator accepts its certificate. The claim that this is the “first complete mechanized certification of a fast algorithm computing dominators” is source-reported and not checked here.
+
+**mbcad reading:** Engineering reference; no residual face claimed. Scope cut: the untrusted generator is separated from the Rocq-proved validator. This is not a direct verification of Lengauer–Tarjan, not a verification of all of CompCertSSA, and not a verification of the untrusted generator. Adjacent to neighbor 40 (CompCert4Lean, in `technical-neighbors.md`) only as a CompCert-family neighbor; this entry does not extend neighbor 40. No receipt key is read or extended. No shared adjacency with the energy-sheet faces and no term that writes \(\dot{E}\).
+
+**Status:** Engineering reference (Rocq-proved dominator validator in CompCertSSA at Zenodo 10.5281/zenodo.17795214, artefact metadata read via DataCite and paper metadata via Crossref; artefact not downloaded or rebuilt locally). No residual face claimed. No coherence_pump kernel, clock, gate or receipt change. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.
+
 The entries below were moved from neighbors.md on 2026-12-16 with their original numbers. They carry no residual face; source and Loop text are kept as they were, with pins added where noted.
 
 ## 9. Yang–Mills one-cube estimate and constrained block gap
