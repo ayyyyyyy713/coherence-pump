@@ -1,0 +1,590 @@
+{
+  "format": "pack-side.preregistered-checks.v0",
+  "format_note": "format label only, not a schema; schema remains mbcad.receipt.v0",
+  "rows": [
+    {
+      "claim_id": "C01",
+      "expectation": {
+        "claim_id": "C01",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "residual_dual_order.py"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "closed=True preperiod=3 period=1",
+              "closed=True preperiod=3 period=4",
+              "closed=True preperiod=0 period=162",
+              "closed=True preperiod=0 period=5",
+              "closed=True preperiod=5 period=1",
+              "fail-closed demo (max_steps=2): closed=False period=None"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "f5a1b6e444ae0f5eaf16c46ee2ace6efe349181e1ed36ba0b7f64eb45e3d9287",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C02",
+      "expectation": {
+        "claim_id": "C02",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "residual_ledger.py"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "residual_state: executable-slice",
+              "rows: 97",
+              "agreement: 97/97  mismatches: 0 (none)",
+              "fallback_charge: n>0=72  min=0  max=102030113  sum=241658968",
+              "paths: polynomial/pre-branch=25, exponential-fallback=72",
+              "detectors: det_binary=13, det_local=0, det_pair=0, det_affine=0, det_resolution=12",
+              "status: ok=97"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "2a0a4e541f841bd5ba69f621486c8d35111e7302bed1eac8889be7db243c8d5f",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C03",
+      "expectation": {
+        "claim_id": "C03",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "residual_dual_specialize.py"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "rows: 97  closed: 41  held: 0  open: 56",
+              "closed by: close-pre-branch-exit=25, close-charge-within-bound=16",
+              "input sha256:    077ab07ebdf9c4dce9d202e10b19231355bd129f96901637b65adaa53ba46ffe",
+              "residual sha256: d63919452f2072adbb0e58a68c2fcae4cc4b883c535d910d7b15dfe4a8ce93d8",
+              "rules sha256: 9e570901b6bd488d190870af2bcd3c2bcfd7d65bc13a6e533a5ede6cb1d2297b",
+              "shadowed: close-resolution-detector, close-binary-detector",
+              "unmatched: hold-oracle-disagreement, hold-status-not-ok, close-local-detector",
+              "charge closed 760372, residual 240898596, residual share 240898596/241658968",
+              "closure: closed=True preperiod=1 period=1 idempotent=True"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "89d9fa3bff7c4fcf6421f2c723ec7de8c0b96881ba4053bb100a4cfbd833cee0",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C04",
+      "expectation": {
+        "claim_id": "C04",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--dynamic",
+              "fallback_charge"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "rows: 97  closed: 0  held: 0  open: 97",
+              "residual sha256: 5ae940daaddd9ab0df1ac62c8091e48c68ecbf7baf0f1e113845e28e81586df8",
+              "undecidable: close-pre-branch-exit=25, close-charge-within-bound=72",
+              "closure: closed=True preperiod=0 period=1 idempotent=True"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "f8257adc424eb7ff9078150988b530c5615493dd36c2a0a08484f44d081781fd",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C05",
+      "expectation": {
+        "claim_id": "C05",
+        "file_checks": [
+          {
+            "path": "pack_side/receipts_v0_recorded.jsonl",
+            "sha256": "710ebd2c58e51743a79b8b17ef31aad67fe57329174bf2c89a3f378d945665e0"
+          }
+        ],
+        "steps": [
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--receipts"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "source: receipts_v0_recorded.jsonl",
+              "rows: 6  closed: 6  held: 0  open: 0",
+              "closed by: close-deferred-holonomy-withheld=3, close-live-empty-sink=3",
+              "input sha256:    214f241b748b82413e2c51ac133b527491acf0a56bc0e426d0d5009d6bc54cfd",
+              "residual sha256: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "rules sha256: 45f67187aa38fadb5784786662ff636410aeb14146900629e407362050ca4093",
+              "shadowed: close-native-event-record",
+              "unmatched: hold-run-not-successful, close-pump-live, hold-load-above-soft-threshold",
+              "schema keys absent on every receipt: Qstar, center"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "473d61db79d54484092426643ec5228cae8eeb43372e31ede6c719f2d40f3044",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C06",
+      "expectation": {
+        "claim_id": "C06",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--receipts",
+              "--dynamic",
+              "thesis"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "rows: 6  closed: 0  held: 0  open: 6",
+              "residual sha256: e86c80d4e8c2fd2dada47adecfecbaa168435d61045b7b11c8e69e4d7c749177",
+              "undecidable: close-deferred-holonomy-withheld=3, close-live-empty-sink=3",
+              "colder-live: open; pending close-live-empty-sink; then close-native-event-record",
+              "closure: closed=True preperiod=0 period=1 idempotent=True"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "a66812b0c9dd86a3a47874b88338209429b9c3ab11b53b7335c527844b90b7c1",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C07",
+      "expectation": {
+        "claim_id": "C07",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--receipts",
+              "--emit-split"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "\"format\": \"pack-side.residual-specialize-split.v0\""
+            ],
+            "stdout_sha256": null
+          },
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--verify",
+              "{split}"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "verified: True",
+              "spec sha256:       8ba86b36b2bd9cc68ce2c5a74b02f4a222c8d2452065718f91a5b139f52b3139",
+              "input sha256:      214f241b748b82413e2c51ac133b527491acf0a56bc0e426d0d5009d6bc54cfd",
+              "derivation sha256: 71ec6117d24e88e1b4487829321b4814eb93e97bc6e978a5d808dcd4fcc385d3"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "df4e831254512645bd23502cc6ed20373818898ce45d628547864267bdb81de1",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C08",
+      "expectation": {
+        "claim_id": "C08",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--receipts",
+              "--emit-split",
+              "--dynamic",
+              "thesis"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [],
+            "stdout_sha256": null
+          },
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--verify",
+              "{split}"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "verified: True",
+              "spec sha256:       8ba86b36b2bd9cc68ce2c5a74b02f4a222c8d2452065718f91a5b139f52b3139",
+              "derivation sha256: 6a2075af8fd4898fa037e7a7ac38759094d1f756d108053f6f833cfbef12872f"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "4b7a2649b8320d97bf0c5528e68a5e86c7c2d8ffa1d698c725cd62f9668dc992",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C09",
+      "expectation": {
+        "claim_id": "C09",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--emit-split"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [],
+            "stdout_sha256": null
+          },
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--verify",
+              "{split}"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "verified: True",
+              "spec sha256:       0087f84d38591efc5d85e0304ebc731c3cffd0e5fc465c6d0cee17d41e98208c",
+              "input sha256:      077ab07ebdf9c4dce9d202e10b19231355bd129f96901637b65adaa53ba46ffe",
+              "derivation sha256: b4dc1c7b11542d02f0ce8e7d53b821fb58b91052271d9a501923b2f9c9984da9"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "5316a6e40235538b911ad456bd1fcdd179602f239b856af8a9a41a6c746260c7",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C10",
+      "expectation": {
+        "claim_id": "C10",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--emit-split",
+              "--dynamic",
+              "fallback_charge"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [],
+            "stdout_sha256": null
+          },
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--verify",
+              "{split}"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "verified: True",
+              "derivation sha256: caf7688ae1f32d7c131875a21632f5b179825b27bac1f182e178b2ce190a41c0"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "19f981c5926ffa016acabf70f4914df193a8ff8a783821586fb2fe06b72dfe61",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C20",
+      "expectation": {
+        "claim_id": "C20",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "verify_split_record.py",
+              "--receipts"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "verified: True",
+              "  anchor: ok",
+              "spec sha256:       8ba86b36b2bd9cc68ce2c5a74b02f4a222c8d2452065718f91a5b139f52b3139",
+              "input sha256:      214f241b748b82413e2c51ac133b527491acf0a56bc0e426d0d5009d6bc54cfd",
+              "derivation sha256: 71ec6117d24e88e1b4487829321b4814eb93e97bc6e978a5d808dcd4fcc385d3"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "b3ff879568656b0f59b67bb1dd8e221ca2e768f852727e644e0c5d02b7708e83",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C21",
+      "expectation": {
+        "claim_id": "C21",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "residual_dual_specialize.py",
+              "--emit-split"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [],
+            "stdout_sha256": null
+          },
+          {
+            "args": [
+              "verify_split_record.py",
+              "--record",
+              "{split}"
+            ],
+            "exit_code": 1,
+            "file_sha256": null,
+            "stdout_markers": [
+              "  anchor: FAILED",
+              "spec sha256:       0087f84d38591efc5d85e0304ebc731c3cffd0e5fc465c6d0cee17d41e98208c",
+              "input sha256:      077ab07ebdf9c4dce9d202e10b19231355bd129f96901637b65adaa53ba46ffe",
+              "derivation sha256: b4dc1c7b11542d02f0ce8e7d53b821fb58b91052271d9a501923b2f9c9984da9"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "adbb8c8934b4dda816ed2f18c696e970699a9e7711b37d1ce69a2cf11f92ba86",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C22",
+      "expectation": {
+        "claim_id": "C22",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "open_row_residual_structure.py"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "rows: 97  closed: 41  held: 0  open: 56",
+              "open charge sum: 240898596",
+              "mod3-tseitin/unbalanced  4  127981  155761  1593607",
+              "random3sat/4.26  22  102905  2751055.5  102030113",
+              "suffix/drop-clause  10  156292  441800  3763043",
+              "suffix/flip-literal  10  156292  441800  3779737",
+              "suffix/rename-to-fresh  10  156292  441800  3750003",
+              "empty residual program on every row: True"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "4efde9d5f459dc0ad0c2a81e8b77b1d2baf7ea9f51ea5dba93a20cbc4974612b",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C23",
+      "expectation": {
+        "claim_id": "C23",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "prefix_baseline_attribution.py"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "rows: 97  closed: 41  held: 0  open: 56",
+              "perturbed suffix rows: 36  open: 30  closed: 6",
+              "attribution: prefix_attributed 18  prefix_plus_suffix_excess 12  closed 6",
+              "excess ratio range: 902423/669141 .. 90281/60831",
+              "n20-ov0  167659  6  6  0  6  0  0  0  True",
+              "n30-ov4  669141  6  6  0  0  6  233282  323950  False",
+              "n40-ov4  2771003  6  6  0  0  6  975960  1008734  False"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "7f1d816c543de2dcceb826b68546ebdd0617eff72f709bd2973a7bbdeaaf67ee",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C24",
+      "expectation": {
+        "claim_id": "C24",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "second_pass_specialization.py",
+              "--verify"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "ledger (ledger_136_rules(100000)):",
+              "specialized residual rule set: 2  close-pre-branch-exit, close-charge-within-bound",
+              "specialized residual rule set: 2  close-deferred-holonomy-withheld, close-live-empty-sink",
+              "equivalence summary: ledger 97/97 equivalent, mismatches 0; receipts 6/6 equivalent, mismatches 0",
+              "fixpoint on both rule sets: True",
+              "uncovered stages (6):",
+              "verify: ok"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "d0744c6c1c508535f6002ed9ef974d311903c553887086719271bb6d5c15e05b",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C25",
+      "expectation": {
+        "claim_id": "C25",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "recorded_receipt_residual.py",
+              "--verify"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "receipts: 6  closed: 6  held: 0  open: 0",
+              "unmatched clauses: hold-run-not-successful, close-pump-live, hold-load-above-soft-threshold",
+              "clause-receipt pairs: 18  decidable: 18  false: 18  unknown: 0",
+              "absence: schema gaps 0  recording gaps 0  no absence 18",
+              "absent schema keys needed by the three clauses: (none)",
+              "uncovered stages (7):",
+              "verify: ok"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "70f4caac2b8ee44da0d32417b062b753642dbf8ec5ea6a2f54d51b24f6a46d1a",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C26",
+      "expectation": {
+        "claim_id": "C26",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "operand_order_hypothesis_scan.py",
+              "--verify"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "declared ledger partition: closed 41  held 0  open 56",
+              "bound 50000: closed 34  held 0  open 63",
+              "bound changes ledger partition: True",
+              "rule-order probes (ledger): permutations 5040  distinct closed sets 1  closed set unchanged: True  distinct closed-by attributions 4  orders with a different credited clause 3360",
+              "rule-order probes (receipts): permutations 720  distinct closed sets 1  closed set unchanged: True  distinct closed-by attributions 4  orders with a different credited clause 480",
+              "uncovered stages (8):",
+              "verify: ok"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "1bded0a56593a044f35eb05e24b73441995be4ae6aa82c21ad62e73cb7fd818a",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C27",
+      "expectation": {
+        "claim_id": "C27",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "preregistered_checks.py",
+              "--verify"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "executable rows: 18  stored rows: 18  matched rows: 18",
+              "recorded spec changes: 0  spec changes used: 0",
+              "goal fixed before run: 18/18",
+              "uncovered stages (7):",
+              "verify: ok"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    }
+  ],
+  "spec_changes": []
+}

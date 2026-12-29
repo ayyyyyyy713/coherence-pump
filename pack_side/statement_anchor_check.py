@@ -164,7 +164,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "ec1db7b0c75d1a73bae705028411c229d37df39c0435104ffaa59ea99ae8d844",
+        "5817cf981b19c0a743b1cf21636736fb6e89d1a0e2a1d30c840103ffed0b58f4",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
@@ -207,6 +207,12 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
         "aced1369c215f179fbbff2dafa96323328487535366b2ba6e3661fa5c3498e9f",
         ("declared parameters", "50000", "100000", "200000", "1000000", "5040", "720", "3360", "480", "uncovered stages",
          "probe_selection", "upstream_solver_execution"),
+    ),
+    StatementAnchor(
+        "C27", "pack_side/preregistered_checks_note.md",
+        "e053f6b783a6dd3e22db271aca5356848cf920fc97e4aa95c89b4a2da14204bb",
+        ("executable audit rows", "18/18", "uncovered stages",
+         "claim_command_execution", "git_history_ordering"),
     ),
 )
 

@@ -103,6 +103,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C24": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C25": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C26": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C27": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -820,6 +821,34 @@ CLAIMS: tuple[Claim, ...] = (
             "marker(s); otherwise not-yet-falsified"
         ),
     ),
+    Claim(
+        "C27",
+        "pack_side/preregistered_checks_note.md",
+        "Pre-registered checks of the executable audit rows: 18 executable rows "
+        "each have a stored expected exit code and markers with a digest of that "
+        "expectation; the live expectation matches the stored expectation on 18/18 "
+        "rows, 0 spec changes are recorded, and each row records that the checked "
+        "goal was fixed before the run; 7 uncovered stages are listed beside the verdict.",
+        EXECUTABLE,
+        (
+            Step(
+                ("preregistered_checks.py", "--verify"),
+                0,
+                (
+                    "executable rows: 18  stored rows: 18  matched rows: 18",
+                    "recorded spec changes: 0  spec changes used: 0",
+                    "goal fixed before run: 18/18",
+                    "uncovered stages (7):",
+                    "verify: ok",
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 preregistered_checks.py --verify: exit code "
+            "is not 0, the command cannot run, stdout lacks any of the 5 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
 )
 
 
@@ -1020,6 +1049,7 @@ SEPARATE_PACK_CLAIMS = {
     "C24": "second-pass",
     "C25": "recorded-receipt-residual",
     "C26": "operand-order",
+    "C27": "preregistered",
 }
 
 

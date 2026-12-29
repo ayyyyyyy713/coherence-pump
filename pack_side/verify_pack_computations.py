@@ -57,6 +57,7 @@ Default is --all. Exit 0 when every selected check passes, 1 otherwise.
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
 import hashlib
 import itertools
@@ -2160,6 +2161,184 @@ def check_operand_order(pack_side: Path = HERE, ledger: Path = LEDGER,
     return ch
 
 
+
+# ---------------------------------------------------------------------------
+# (i) pre-registered, generator-independent checks
+# ---------------------------------------------------------------------------
+
+PR_FORMAT = "pack-side.preregistered-checks.v0"
+PR_UNCOVERED = (
+    "claim_command_execution",
+    "expectation_authorship",
+    "spec_change_justification",
+    "statement_fidelity",
+    "git_history_ordering",
+    "python_runtime_and_stdlib",
+    "report_rendering",
+)
+
+
+def _pr_literal(node: ast.AST) -> Any:
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Tuple):
+        return tuple(_pr_literal(e) for e in node.elts)
+    if isinstance(node, ast.List):
+        return [_pr_literal(e) for e in node.elts]
+    if isinstance(node, ast.Name) and node.id in ("EXECUTABLE", "COMMENTARY"):
+        return "executable-recheck" if node.id == "EXECUTABLE" else "commentary-only"
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return -_pr_literal(node.operand)
+    raise ValueError("unsupported registry literal")
+
+
+def _pr_call_name(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        return node.func.id
+    return None
+
+
+def recompute_preregistered_expectations(audit_path: Path) -> list[dict[str, Any]]:
+    tree = ast.parse(audit_path.read_text(encoding="utf-8"))
+    claims_node = None
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Assign):
+            for t in stmt.targets:
+                if isinstance(t, ast.Name) and t.id == "CLAIMS":
+                    claims_node = stmt.value
+        if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.target.id == "CLAIMS":
+            claims_node = stmt.value
+    if not isinstance(claims_node, ast.Tuple):
+        raise ValueError("CLAIMS tuple not found")
+    rows: list[dict[str, Any]] = []
+    for claim in claims_node.elts:
+        if _pr_call_name(claim) != "Claim":
+            raise ValueError("unexpected claim entry")
+        args = claim.args
+        cid = _pr_literal(args[0])
+        kind = _pr_literal(args[3])
+        if kind != "executable-recheck":
+            continue
+        steps_node = args[4] if len(args) > 4 else ast.Tuple(elts=[], ctx=ast.Load())
+        file_checks_node = args[5] if len(args) > 5 else ast.Tuple(elts=[], ctx=ast.Load())
+        for kw in claim.keywords:
+            if kw.arg == "steps":
+                steps_node = kw.value
+            if kw.arg == "file_checks":
+                file_checks_node = kw.value
+        steps = []
+        if not isinstance(steps_node, ast.Tuple):
+            raise ValueError("steps are not a tuple")
+        for step in steps_node.elts:
+            if _pr_call_name(step) != "Step":
+                raise ValueError("unexpected step")
+            sargs = step.args
+            cmd = list(_pr_literal(sargs[0]))
+            exit_code = _pr_literal(sargs[1]) if len(sargs) > 1 else 0
+            markers = list(_pr_literal(sargs[2])) if len(sargs) > 2 else []
+            stdout_sha = _pr_literal(sargs[3]) if len(sargs) > 3 else None
+            file_sha = _pr_literal(sargs[4]) if len(sargs) > 4 else None
+            for kw in step.keywords:
+                if kw.arg == "exit_code":
+                    exit_code = _pr_literal(kw.value)
+                elif kw.arg == "stdout_markers":
+                    markers = list(_pr_literal(kw.value))
+                elif kw.arg == "stdout_sha256":
+                    stdout_sha = _pr_literal(kw.value)
+                elif kw.arg == "file_sha256":
+                    file_sha = _pr_literal(kw.value)
+            steps.append({
+                "args": cmd,
+                "exit_code": exit_code,
+                "stdout_markers": markers,
+                "stdout_sha256": stdout_sha,
+                "file_sha256": file_sha,
+            })
+        files = []
+        for item in _pr_literal(file_checks_node):
+            files.append({"path": item[0], "sha256": item[1]})
+        rows.append({"claim_id": cid, "file_checks": files, "steps": steps})
+    rows.sort(key=lambda r: r["claim_id"])
+    return rows
+
+
+def _pr_digest(expectation: Any) -> str:
+    body = json.dumps(expectation, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(body.encode("ascii")).hexdigest()
+
+
+def check_preregistered(pack_side: Path = HERE) -> Checks:
+    ch = Checks("preregistered")
+    stored_path = pack_side / "preregistered_checks.json"
+    audit_path = pack_side / "claim_recheck_audit.py"
+    try:
+        stored = json.loads(stored_path.read_text(encoding="utf-8"))
+        live = recompute_preregistered_expectations(audit_path)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        ch.fail("C27", "inputs readable", str(exc))
+        return ch
+    ch.expect("C27", "stored format", stored.get("format"), PR_FORMAT)
+    ch.expect("C27", "recomputed executable rows", len(live), 18)
+    rows = stored.get("rows") if isinstance(stored.get("rows"), list) else []
+    ch.expect("C27", "stored rows", len(rows), 18)
+    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [])
+    stored_by = {}
+    digest_ok = True
+    fixed_ok = True
+    for row in rows:
+        if not isinstance(row, dict):
+            digest_ok = False
+            continue
+        cid = row.get("claim_id")
+        stored_by[cid] = row
+        if _pr_digest(row.get("expectation")) != row.get("expectation_sha256"):
+            digest_ok = False
+        if row.get("goal_fixed_before_run") is not True or row.get("generator_independent") is not True:
+            fixed_ok = False
+    ch.expect("C27", "stored expectation digests match stored expectations", digest_ok, True)
+    ch.expect("C27", "every stored row records goal fixed before run", fixed_ok, True)
+    live_match = True
+    for exp in live:
+        row = stored_by.get(exp["claim_id"])
+        if row is None or row.get("expectation") != exp or row.get("expectation_sha256") != _pr_digest(exp):
+            live_match = False
+    ch.expect("C27", "live expectations match stored expectations", live_match, True)
+    ch.expect("C27", "stored claim ids match executable claim ids",
+              sorted(stored_by), [e["claim_id"] for e in live])
+
+    code, out = run_target(["preregistered_checks.py", "--json"], pack_side)
+    ch.expect("C27", "preregistered_checks.py --json exit code", code, 0)
+    try:
+        printed = json.loads(out)
+    except json.JSONDecodeError:
+        ch.fail("C27", "printed record is JSON", "not valid JSON")
+        printed = {}
+    ch.expect("C27", "printed format", printed.get("format"), PR_FORMAT)
+    ch.expect("C27", "printed ok", printed.get("ok"), True)
+    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 18)
+    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 18)
+    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 18)
+    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 0)
+    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 18)
+    printed_rows = printed.get("rows") if isinstance(printed.get("rows"), list) else []
+    printed_digests = {r.get("claim_id"): r.get("expectation_sha256") for r in printed_rows if isinstance(r, dict)}
+    recomputed_digests = {e["claim_id"]: _pr_digest(e) for e in live}
+    ch.expect("C27", "printed expectation digests equal recomputed", printed_digests, recomputed_digests)
+    stages = printed.get("uncovered_stages") if isinstance(printed.get("uncovered_stages"), list) else []
+    ch.expect("C27", "printed uncovered stages",
+              [s.get("stage") for s in stages if isinstance(s, dict)], list(PR_UNCOVERED))
+
+    code, text = run_target(["preregistered_checks.py", "--verify"], pack_side)
+    ch.expect("C27", "preregistered_checks.py --verify exit code", code, 0)
+    ch.expect("C27", "text report states matched rows",
+              "executable rows: 18  stored rows: 18  matched rows: 18" in text, True)
+    ch.expect("C27", "text report states goal fixed before run",
+              "goal fixed before run: 18/18" in text, True)
+    ch.expect("C27", "text report states verify ok", "verify: ok" in text, True)
+    ch.expect("C27", "text report lists every uncovered stage",
+              all(name in text for name in PR_UNCOVERED), True)
+    return ch
+
 # ---------------------------------------------------------------------------
 # Record and CLI
 # ---------------------------------------------------------------------------
@@ -2186,6 +2365,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_recorded_receipt_residual(pack_side, receipts))
     if "operand-order" in sections:
         results.append(check_operand_order(pack_side, ledger, receipts))
+    if "preregistered" in sections:
+        results.append(check_preregistered(pack_side))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -2258,7 +2439,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="recorded-receipt residual of recorded_receipt_residual.py")
     g.add_argument("--operand-order", action="store_true",
                    help="operand-order / unstated-hypothesis scan of operand_order_hypothesis_scan.py")
-    g.add_argument("--all", action="store_true", help="all eight (default)")
+    g.add_argument("--preregistered", action="store_true",
+                   help="pre-registered checks of preregistered_checks.py")
+    g.add_argument("--all", action="store_true", help="all nine (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -2277,9 +2460,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["recorded-receipt-residual"]
     elif args.operand_order:
         sections = ["operand-order"]
+    elif args.preregistered:
+        sections = ["preregistered"]
     else:
         sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline", "second-pass",
-                    "recorded-receipt-residual", "operand-order"]
+                    "recorded-receipt-residual", "operand-order", "preregistered"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)
