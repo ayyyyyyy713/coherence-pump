@@ -28,6 +28,9 @@ with the anchors the claim-to-recheck audit states:
   of the six recorded receipts, the fields needed by the three unmatched
   receipt clauses, whether each needed field is present, and whether any
   non-match is a schema gap or a recording gap, recomputed from the receipts;
+* (i) the pre-registered expectations of the executable audit rows;
+* (j) the negative-control record: one broken input per executable audit row,
+  replayed in a temporary copy, with every control rejected;
 * (c) the non-split specialization outputs of residual_dual_specialize.py on
   the 136 ledger and on the six recorded receipts, with and without a dynamic
   field, and the split-record digests, re-evaluated from the hashed rule-set
@@ -63,6 +66,7 @@ import hashlib
 import itertools
 import json
 import re
+import shutil
 import os
 import subprocess
 import sys
@@ -2278,10 +2282,10 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
         ch.fail("C27", "inputs readable", str(exc))
         return ch
     ch.expect("C27", "stored format", stored.get("format"), PR_FORMAT)
-    ch.expect("C27", "recomputed executable rows", len(live), 18)
+    ch.expect("C27", "recomputed executable rows", len(live), 19)
     rows = stored.get("rows") if isinstance(stored.get("rows"), list) else []
-    ch.expect("C27", "stored rows", len(rows), 18)
-    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [])
+    ch.expect("C27", "stored rows", len(rows), 19)
+    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}])
     stored_by = {}
     digest_ok = True
     fixed_ok = True
@@ -2315,11 +2319,11 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
         printed = {}
     ch.expect("C27", "printed format", printed.get("format"), PR_FORMAT)
     ch.expect("C27", "printed ok", printed.get("ok"), True)
-    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 18)
-    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 18)
-    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 18)
-    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 0)
-    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 18)
+    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 19)
+    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 19)
+    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 19)
+    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 1)
+    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 19)
     printed_rows = printed.get("rows") if isinstance(printed.get("rows"), list) else []
     printed_digests = {r.get("claim_id"): r.get("expectation_sha256") for r in printed_rows if isinstance(r, dict)}
     recomputed_digests = {e["claim_id"]: _pr_digest(e) for e in live}
@@ -2331,13 +2335,372 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
     code, text = run_target(["preregistered_checks.py", "--verify"], pack_side)
     ch.expect("C27", "preregistered_checks.py --verify exit code", code, 0)
     ch.expect("C27", "text report states matched rows",
-              "executable rows: 18  stored rows: 18  matched rows: 18" in text, True)
+              "executable rows: 19  stored rows: 19  matched rows: 19" in text, True)
     ch.expect("C27", "text report states goal fixed before run",
-              "goal fixed before run: 18/18" in text, True)
+              "goal fixed before run: 19/19" in text, True)
     ch.expect("C27", "text report states verify ok", "verify: ok" in text, True)
     ch.expect("C27", "text report lists every uncovered stage",
               all(name in text for name in PR_UNCOVERED), True)
     return ch
+
+# ---------------------------------------------------------------------------
+# (j) negative-control record
+# ---------------------------------------------------------------------------
+
+NC_FORMAT = "pack-side.negative-control-record.v0"
+NC_EXPECTED = {
+    "C01": "orbit_start",
+    "C02": "ledger_missing_column",
+    "C03": "ledger_duplicate",
+    "C04": "ledger_charge_noninteger",
+    "C05": "receipt_removed",
+    "C06": "receipt_unsuccessful",
+    "C07": "split_derivation_digest",
+    "C08": "split_input_digest",
+    "C09": "split_spec_digest",
+    "C10": "split_output_changed",
+    "C20": "receipt_malformed",
+    "C21": "split_input_digest",
+    "C22": "ledger_disagree",
+    "C23": "ledger_charge_changed",
+    "C24": "ledger_duplicate",
+    "C25": "receipt_removed",
+    "C26": "ledger_charge_changed",
+    "C27": "preregistered_digest",
+    "C28": "control_removed",
+}
+NC_UNCOVERED = [
+    "control_representativeness",
+    "mutation_coverage",
+    "commentary_only_rows",
+    "self_control_baseline",
+    "temporary_copy_creation",
+    "upstream_solver_execution",
+    "theorem_truth",
+    "python_runtime_and_stdlib",
+    "report_rendering",
+]
+
+
+def _nc_target(mutation: str) -> str:
+    if mutation == "orbit_start":
+        return "pack_side/residual_dual_order.py"
+    if mutation.startswith("ledger_"):
+        return "harness/136/ledger.csv"
+    if mutation.startswith("receipt_"):
+        return "pack_side/receipts_v0_recorded.jsonl"
+    if mutation.startswith("split_"):
+        return "{split}"
+    if mutation == "preregistered_digest":
+        return "pack_side/preregistered_checks.json"
+    if mutation == "control_removed":
+        return "pack_side/negative_control_record.json"
+    raise ValueError("unknown negative control " + mutation)
+
+
+def _nc_break(data: bytes, mutation: str) -> bytes:
+    import io
+    text = data.decode("utf-8")
+    if mutation.startswith("ledger_"):
+        table = list(csv.reader(io.StringIO(text, newline="")))
+        head = table[0]
+        if mutation == "ledger_duplicate":
+            table.append(list(table[1]))
+        elif mutation == "ledger_missing_column":
+            index = head.index("fallback_charge")
+            table = [row[:index] + row[index + 1:] for row in table]
+        elif mutation == "ledger_disagree":
+            index = head.index("agree")
+            table[1][index] = "1" if table[1][index] == "0" else "0"
+        elif mutation in ("ledger_charge_noninteger", "ledger_charge_changed"):
+            table[2][head.index("fallback_charge")] = (
+                "many" if mutation == "ledger_charge_noninteger" else "1")
+        else:
+            raise ValueError("unknown ledger control")
+        stream = io.StringIO(newline="")
+        eol = "\r\n" if text.splitlines(keepends=True)[0].endswith("\r\n") else "\n"
+        csv.writer(stream, lineterminator=eol).writerows(table)
+        return stream.getvalue().encode("utf-8")
+    if mutation == "orbit_start":
+        old = "        config=(6,),\n"
+        if text.count(old) != 1:
+            raise ValueError("orbit start not found")
+        return text.replace(old, "        config=(5,),\n").encode("utf-8")
+    if mutation.startswith("receipt_"):
+        lines = text.splitlines(keepends=True)
+        if mutation == "receipt_malformed":
+            lines[0] = "{not json\n"
+        elif mutation == "receipt_removed":
+            lines = lines[1:]
+        elif mutation == "receipt_unsuccessful":
+            receipt = json.loads(lines[0])
+            receipt["receipt"]["success"] = not receipt["receipt"]["success"]
+            lines[0] = json.dumps(receipt, separators=(",", ":")) + "\n"
+        else:
+            raise ValueError("unknown receipt control")
+        return "".join(lines).encode("utf-8")
+
+    obj = json.loads(text)
+
+    def flip(value: str) -> str:
+        return ("1" if value[:1] == "0" else "0") + value[1:]
+
+    digest_keys = {
+        "split_spec_digest": "spec_sha256",
+        "split_input_digest": "input_sha256",
+        "split_derivation_digest": "derivation_sha256",
+    }
+    if mutation in digest_keys:
+        key = digest_keys[mutation]
+        obj["derivation"][key] = flip(obj["derivation"][key])
+    elif mutation == "split_output_changed":
+        obj["derivation"]["output"]["specialized"]["n_closed"] += 1
+    elif mutation == "preregistered_digest":
+        obj["rows"][0]["expectation_sha256"] = flip(obj["rows"][0]["expectation_sha256"])
+    elif mutation == "control_removed":
+        obj["controls"] = [c for c in obj["controls"] if c["claim_id"] != "C01"]
+    else:
+        raise ValueError("unknown negative control " + mutation)
+    return (json.dumps(obj, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def _nc_sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _nc_canonical(obj: Any) -> str:
+    return _nc_sha(json.dumps(obj, sort_keys=True, separators=(",", ":"),
+                              ensure_ascii=True).encode("ascii"))
+
+
+def _nc_replay_group(copy: Path, split_dir: Path, ids: list[str],
+                     expectations: dict[str, Any]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for cid in ids:
+        exp = expectations[cid]
+        mutation = NC_EXPECTED.get(cid)
+        if mutation is None:
+            raise ValueError("no negative control for " + cid)
+        target = _nc_target(mutation)
+        row: dict[str, Any] = {"claim_id": cid, "mutation": mutation, "target": target}
+        for broken in (False, True):
+            split = split_dir / ("split-%s-%s.json" % (cid, "broken" if broken else "base"))
+            changed_path = None
+            original = None
+            codes: list[int] = []
+            diffs = 0
+            finished = True
+            try:
+                if broken and target != "{split}":
+                    changed_path = copy / target
+                    original = changed_path.read_bytes()
+                    changed = _nc_break(original, mutation)
+                    changed_path.write_bytes(changed)
+                    row["baseline_sha256"] = _nc_sha(original)
+                    row["broken_input_sha256"] = _nc_sha(changed)
+                steps = exp["steps"]
+                if cid == "C28":
+                    steps = [{"args": ["negative_control_record.py", "--verify"] if broken else
+                              ["negative_control_record.py", "--check-controls", "--verify"],
+                              "exit_code": 0, "stdout_markers": [],
+                              "stdout_sha256": None, "file_sha256": None}]
+                env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+                if cid == "C28":
+                    env["PACK_SIDE_NEGATIVE_CONTROL_SELF_CHECK"] = "1"
+                for step in steps:
+                    if broken and target == "{split}" and "{split}" in step["args"]:
+                        before = split.read_bytes()
+                        after = _nc_break(before, mutation)
+                        split.write_bytes(after)
+                        row["baseline_sha256"] = _nc_sha(before)
+                        row["broken_input_sha256"] = _nc_sha(after)
+                    args = [a.replace("{split}", str(split)) for a in step["args"]]
+                    try:
+                        proc = subprocess.run([sys.executable, *args], cwd=copy / "pack_side",
+                                              env=env, capture_output=True, text=True,
+                                              timeout=300, check=False)
+                    except (OSError, subprocess.TimeoutExpired):
+                        finished = False
+                        break
+                    codes.append(proc.returncode)
+                    if "Traceback (most recent call last):" in proc.stderr:
+                        finished = False
+                    if cid == "C28" and proc.returncode == 3:
+                        finished = False
+                    diffs += int(proc.returncode != step["exit_code"])
+                    diffs += sum(1 for m in step["stdout_markers"] if m not in proc.stdout)
+                    if "--emit-split" in step["args"]:
+                        split.write_text(proc.stdout, encoding="utf-8")
+                    if step["stdout_sha256"] is not None:
+                        normal = proc.stdout.replace(str(copy.resolve()), "<repo>")
+                        normal = re.sub(r"^(solver_ms\b[^\n]*\):).*$", r"\1 <timing>",
+                                        normal, flags=re.MULTILINE)
+                        diffs += int(_nc_sha(normal.encode("utf-8")) != step["stdout_sha256"])
+                    if step["file_sha256"] is not None:
+                        got = _nc_sha(split.read_bytes()) if split.is_file() else None
+                        diffs += int(got != step["file_sha256"])
+                for fc in exp["file_checks"]:
+                    fp = copy / fc["path"]
+                    got = _nc_sha(fp.read_bytes()) if fp.is_file() else None
+                    diffs += int(got != fc["sha256"])
+            finally:
+                if changed_path is not None and original is not None:
+                    changed_path.write_bytes(original)
+            if not broken:
+                row["baseline_accepted"] = finished and diffs == 0
+                row["baseline_exit_codes"] = codes
+            else:
+                row["control_exit_codes"] = codes
+                if not row["baseline_accepted"]:
+                    row["outcome"] = "baseline_failed"
+                elif not finished:
+                    row["outcome"] = "unfinished"
+                else:
+                    row["outcome"] = "rejected" if diffs else "accepted"
+        out.append(row)
+    return out
+
+
+def recompute_negative_controls(pack_side: Path) -> list[dict[str, Any]]:
+    import tempfile
+    repo = pack_side.parent
+    expectations = {e["claim_id"]: e for e in
+                    recompute_preregistered_expectations(pack_side / "claim_recheck_audit.py")}
+    out: list[dict[str, Any]] = []
+    with tempfile.TemporaryDirectory(prefix="verify-negative-control-") as tmp:
+        copy = Path(tmp) / "repo"
+        shutil.copytree(pack_side, copy / "pack_side",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+        (copy / "harness" / "136").mkdir(parents=True)
+        shutil.copy2(repo / "harness" / "136" / "ledger.csv", copy / "harness" / "136" / "ledger.csv")
+        from concurrent.futures import ThreadPoolExecutor
+        workers = min(4, max(1, os.cpu_count() or 1), max(1, len(expectations)))
+        ids = sorted(expectations)
+        copies = [copy]
+        for i in range(1, workers):
+            other = Path(tmp) / ("repo-%d" % i)
+            shutil.copytree(copy, other)
+            copies.append(other)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(_nc_replay_group, copies[i], Path(tmp), ids[i::workers], expectations)
+                       for i in range(workers)]
+            for future in futures:
+                out.extend(future.result())
+    out.sort(key=lambda r: r["claim_id"])
+    return out
+
+
+def _nc_source_snapshot(pack_side: Path) -> dict[str, str]:
+    repo = pack_side.parent
+    paths = [repo / "harness" / "136" / "ledger.csv"]
+    for p in pack_side.rglob("*"):
+        if p.is_file() and "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo"):
+            paths.append(p)
+    return {p.relative_to(repo).as_posix(): _nc_sha(p.read_bytes()) for p in sorted(paths)}
+
+
+def check_negative_control(pack_side: Path = HERE) -> Checks:
+    ch = Checks("negative-control")
+    try:
+        before = _nc_source_snapshot(pack_side)
+        manifest = json.loads((pack_side / "negative_control_record.json").read_text(encoding="utf-8"))
+        stored = json.loads((pack_side / "preregistered_checks.json").read_text(encoding="utf-8"))
+        live = recompute_preregistered_expectations(pack_side / "claim_recheck_audit.py")
+        mine = recompute_negative_controls(pack_side)
+    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+        ch.fail("C28", "inputs readable and negative controls replayable", str(exc))
+        return ch
+
+    controls = manifest.get("controls", []) if isinstance(manifest, dict) else []
+    ids = sorted(e["claim_id"] for e in live)
+    ch.expect("C28", "manifest format", manifest.get("format"), NC_FORMAT)
+    ch.expect("C28", "executable audit rows", ids, sorted(NC_EXPECTED))
+    ch.expect("C28", "one negative control per executable audit row",
+              sorted(c.get("claim_id") for c in controls), ids)
+    ch.expect("C28", "declared negative controls",
+              {c.get("claim_id"): c.get("mutation") for c in controls}, NC_EXPECTED)
+    ch.expect("C28", "negative-control targets",
+              all(c.get("mutation") in NC_EXPECTED.values()
+                  and c.get("target") == _nc_target(c["mutation"]) for c in controls), True)
+    ch.expect("C28", "negative-control digests",
+              all(c.get("control_sha256") == _nc_canonical(
+                  {k: v for k, v in c.items() if k != "control_sha256"}) for c in controls), True)
+    stored_digests = {r.get("claim_id"): r.get("expectation_sha256") for r in stored.get("rows", [])}
+    live_digests = {e["claim_id"]: _nc_canonical(e) for e in live}
+    ch.expect("C28", "pre-registered expectations match live audit rows", stored_digests, live_digests)
+    ch.expect("C28", "independent unchanged baselines accepted",
+              [r["claim_id"] for r in mine if r["baseline_accepted"]], ids)
+    ch.expect("C28", "independent negative controls rejected",
+              [r["claim_id"] for r in mine if r["outcome"] == "rejected"], ids)
+    ch.expect("C28", "broken inputs differ from unchanged inputs",
+              all(r.get("baseline_sha256") and r.get("broken_input_sha256")
+                  and r["baseline_sha256"] != r["broken_input_sha256"] for r in mine), True)
+
+    code, out = run_target(["negative_control_record.py", "--json"], pack_side)
+    ch.expect("C28", "negative_control_record.py --json exit code", code, 0)
+    try:
+        printed = json.loads(out)
+    except json.JSONDecodeError:
+        ch.fail("C28", "printed record is JSON", "not valid JSON")
+        return ch
+    if not isinstance(printed, dict):
+        ch.fail("C28", "printed record shape", "unexpected shape")
+        return ch
+    ch.expect("C28", "printed format", printed.get("format"), NC_FORMAT)
+    ch.expect("C28", "printed ok", printed.get("ok"), True)
+    ch.expect("C28", "printed counts",
+              [printed.get(k) for k in ("executable_rows", "control_rows", "baseline_accepted_rows",
+                                        "rejected_controls", "accepted_controls",
+                                        "unfinished_or_baseline_failed", "commentary_only_rows")],
+              [19, 19, 19, 19, 0, 0, 9])
+    projected = []
+    for r in printed.get("rows", []):
+        c = r.get("negative_control", {})
+        projected.append({
+            "claim_id": r.get("claim_id"),
+            "mutation": c.get("mutation"),
+            "target": c.get("target"),
+            "baseline_sha256": c.get("baseline_sha256"),
+            "broken_input_sha256": c.get("broken_input_sha256"),
+            "baseline_accepted": r.get("baseline_accepted"),
+            "baseline_exit_codes": r.get("baseline_exit_codes"),
+            "control_exit_codes": r.get("control_exit_codes"),
+            "outcome": r.get("outcome"),
+        })
+    ch.expect("C28", "printed negative controls equal independent replay", projected, mine)
+    ch.expect("C28", "printed rows record rejection",
+              all(r.get("rejected") is True and bool(r.get("rejection_reasons"))
+                  for r in printed.get("rows", [])) and len(printed.get("rows", [])) == 19, True)
+    ch.expect("C28", "printed expectation digests",
+              {r.get("claim_id"): r.get("expectation_sha256") for r in printed.get("rows", [])},
+              live_digests)
+    ch.expect("C28", "printed control digests",
+              {r.get("claim_id"): r.get("negative_control", {}).get("control_sha256")
+               for r in printed.get("rows", [])},
+              {c.get("claim_id"): c.get("control_sha256") for c in controls})
+    ch.expect("C28", "printed input digests", printed.get("input_sha256"), {
+        "harness/136/ledger.csv": before["harness/136/ledger.csv"],
+        "pack_side/receipts_v0_recorded.jsonl": before["pack_side/receipts_v0_recorded.jsonl"],
+    })
+    ch.expect("C28", "printed verdict states audit integrity is not theorem truth",
+              "audit integrity is not theorem truth" in str(printed.get("verdict", "")), True)
+    ch.expect("C28", "printed uncovered stages",
+              [s.get("stage") for s in printed.get("uncovered_stages", [])], NC_UNCOVERED)
+    ch.expect("C28", "printed source files unchanged", printed.get("source_files_unchanged"), True)
+
+    code, text = run_target(["negative_control_record.py", "--verify"], pack_side)
+    ch.expect("C28", "negative_control_record.py --verify exit code", code, 0)
+    ch.expect("C28", "text report states rejected controls",
+              "executable rows: 19  negative controls: 19  rejected: 19  accepted: 0" in text, True)
+    ch.expect("C28", "text report states audit integrity is not theorem truth",
+              "audit integrity is not theorem truth" in text, True)
+    ch.expect("C28", "text report states verify ok", "verify: ok" in text, True)
+    ch.expect("C28", "text report lists every uncovered stage",
+              all(name in text for name in NC_UNCOVERED), True)
+    ch.expect("C28", "source files unchanged after negative controls",
+              _nc_source_snapshot(pack_side), before)
+    return ch
+
 
 # ---------------------------------------------------------------------------
 # Record and CLI
@@ -2367,6 +2730,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_operand_order(pack_side, ledger, receipts))
     if "preregistered" in sections:
         results.append(check_preregistered(pack_side))
+    if "negative-control" in sections:
+        results.append(check_negative_control(pack_side))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -2441,7 +2806,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="operand-order / unstated-hypothesis scan of operand_order_hypothesis_scan.py")
     g.add_argument("--preregistered", action="store_true",
                    help="pre-registered checks of preregistered_checks.py")
-    g.add_argument("--all", action="store_true", help="all nine (default)")
+    g.add_argument("--negative-control", action="store_true",
+                   help="negative-control record of negative_control_record.py")
+    g.add_argument("--all", action="store_true", help="all ten (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -2462,9 +2829,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["operand-order"]
     elif args.preregistered:
         sections = ["preregistered"]
+    elif args.negative_control:
+        sections = ["negative-control"]
     else:
         sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline", "second-pass",
-                    "recorded-receipt-residual", "operand-order", "preregistered"]
+                    "recorded-receipt-residual", "operand-order", "preregistered", "negative-control"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)

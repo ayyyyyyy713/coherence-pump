@@ -571,9 +571,9 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 18  stored rows: 18  matched rows: 18",
-              "recorded spec changes: 0  spec changes used: 0",
-              "goal fixed before run: 18/18",
+              "executable rows: 19  stored rows: 19  matched rows: 19",
+              "recorded spec changes: 1  spec changes used: 0",
+              "goal fixed before run: 19/19",
               "uncovered stages (7):",
               "verify: ok"
             ],
@@ -581,10 +581,47 @@
           }
         ]
       },
-      "expectation_sha256": "4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0",
+      "expectation_sha256": "c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C28",
+      "expectation": {
+        "claim_id": "C28",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "negative_control_record.py",
+              "--verify"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "executable rows: 19  negative controls: 19  rejected: 19  accepted: 0",
+              "unchanged baselines accepted: 19/19",
+              "unfinished or baseline failed: 0",
+              "source files unchanged: True",
+              "audit integrity is not theorem truth",
+              "uncovered stages (9):",
+              "verify: ok"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58",
       "generator_independent": true,
       "goal_fixed_before_run": true
     }
   ],
-  "spec_changes": []
+  "spec_changes": [
+    {
+      "claim_id": "C27",
+      "new_expectation_sha256": "c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd",
+      "note": "C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0"
+    }
+  ]
 }

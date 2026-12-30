@@ -1,0 +1,139 @@
+{
+  "controls": [
+    {
+      "claim_id": "C01",
+      "control_sha256": "4c60ab24f12f257bd207b6ddc66fad56394b3c3f758bf3935a0e39456599b7ed",
+      "description": "change the starting configuration of the first orbit example from (6,) to (5,)",
+      "mutation": "orbit_start",
+      "target": "pack_side/residual_dual_order.py"
+    },
+    {
+      "claim_id": "C02",
+      "control_sha256": "77b8b35d74e05ab34e5d3d7c60fe4bdaf98457c861405341e05cf2d680af3273",
+      "description": "remove the fallback_charge column from the ledger",
+      "mutation": "ledger_missing_column",
+      "target": "harness/136/ledger.csv"
+    },
+    {
+      "claim_id": "C03",
+      "control_sha256": "0d3c3070a42175bad604424cb4540719a03e941a9080a98906e9d15336dab6b3",
+      "description": "duplicate the first ledger row",
+      "mutation": "ledger_duplicate",
+      "target": "harness/136/ledger.csv"
+    },
+    {
+      "claim_id": "C04",
+      "control_sha256": "891805a1e72a35e747c83dc05399358c6de27afd4c69bda3e7dbd17759330efb",
+      "description": "replace a ledger fallback charge with a non-integer",
+      "mutation": "ledger_charge_noninteger",
+      "target": "harness/136/ledger.csv"
+    },
+    {
+      "claim_id": "C05",
+      "control_sha256": "36cfa4d5c12a43327dde1cb6a2582db2637dc0bcd20b588969bf8e2b0d2b93fc",
+      "description": "remove the first recorded receipt",
+      "mutation": "receipt_removed",
+      "target": "pack_side/receipts_v0_recorded.jsonl"
+    },
+    {
+      "claim_id": "C06",
+      "control_sha256": "325690213055365603cff5606c4ac0643492beec58c0b903f5567738de23c93e",
+      "description": "invert the success value of the first recorded receipt",
+      "mutation": "receipt_unsuccessful",
+      "target": "pack_side/receipts_v0_recorded.jsonl"
+    },
+    {
+      "claim_id": "C07",
+      "control_sha256": "d505a473d4b9bd5d2df7e05f7577ff19dfafb4cba41c8c21d3c4cb9389ab7190",
+      "description": "change the first digit of the emitted split record's derivation digest",
+      "mutation": "split_derivation_digest",
+      "target": "{split}"
+    },
+    {
+      "claim_id": "C08",
+      "control_sha256": "0e187416c20ff4f3f7672b6a021026cd212899c81e4bb4bd855093004d3ae255",
+      "description": "change the first digit of the emitted split record's input digest",
+      "mutation": "split_input_digest",
+      "target": "{split}"
+    },
+    {
+      "claim_id": "C09",
+      "control_sha256": "98258b343ba27e537e180539f66295b583ca4e6dfc0e770daa20b06bc6d6c655",
+      "description": "change the first digit of the emitted split record's spec digest",
+      "mutation": "split_spec_digest",
+      "target": "{split}"
+    },
+    {
+      "claim_id": "C10",
+      "control_sha256": "05bc9a8be82df835e3e54e0a5edcef0e863160535de7400fe25794a4891b8ed9",
+      "description": "increase the recorded closed-row count in the emitted split record",
+      "mutation": "split_output_changed",
+      "target": "{split}"
+    },
+    {
+      "claim_id": "C20",
+      "control_sha256": "a68f633806e599d03ce9a9065e9607ad28b024e3b95780bcaf1ca7d95272fcf1",
+      "description": "replace the first recorded receipt with malformed JSON",
+      "mutation": "receipt_malformed",
+      "target": "pack_side/receipts_v0_recorded.jsonl"
+    },
+    {
+      "claim_id": "C21",
+      "control_sha256": "1e89bedfd585d30de8066610045d713fed17c47ce473406b78b9bb278374c99a",
+      "description": "change the first digit of the emitted split record's input digest",
+      "mutation": "split_input_digest",
+      "target": "{split}"
+    },
+    {
+      "claim_id": "C22",
+      "control_sha256": "78064dbcc2876b0922ba617552f2a1732a35c9dcfddc04da916c71e29ea65900",
+      "description": "invert the agreement value of the first ledger row",
+      "mutation": "ledger_disagree",
+      "target": "harness/136/ledger.csv"
+    },
+    {
+      "claim_id": "C23",
+      "control_sha256": "6da45296fa80201b82f80d732f4cacef9d4ab3dbbba61648a9c7f09946c94ffe",
+      "description": "change the fallback charge of an open suffix row to 1",
+      "mutation": "ledger_charge_changed",
+      "target": "harness/136/ledger.csv"
+    },
+    {
+      "claim_id": "C24",
+      "control_sha256": "c5f34103f1c660bf671cee2e83c06710268dcc879898353d7b270173d1be16c8",
+      "description": "duplicate the first ledger row",
+      "mutation": "ledger_duplicate",
+      "target": "harness/136/ledger.csv"
+    },
+    {
+      "claim_id": "C25",
+      "control_sha256": "5f237f85520435833c1d05a492841150cf3dffd32f0ef64a817b1a5c72682e92",
+      "description": "remove the first recorded receipt",
+      "mutation": "receipt_removed",
+      "target": "pack_side/receipts_v0_recorded.jsonl"
+    },
+    {
+      "claim_id": "C26",
+      "control_sha256": "cf5c10b17c09f3224009663dfa1949096f565cc1def8f31f3b56b6b44e468056",
+      "description": "change the fallback charge of an open suffix row to 1",
+      "mutation": "ledger_charge_changed",
+      "target": "harness/136/ledger.csv"
+    },
+    {
+      "claim_id": "C27",
+      "control_sha256": "002bb736e62988a2e374a0c83d5990d2c14f028779f0281cb8f92fb5feb5bbfa",
+      "description": "change the first digit of the first stored expectation digest",
+      "mutation": "preregistered_digest",
+      "target": "pack_side/preregistered_checks.json"
+    },
+    {
+      "claim_id": "C28",
+      "control_sha256": "ed4648f4652ffddf63b1abb52acf8f166be583c36ddd1d5060628ed6bf493fd0",
+      "description": "remove the negative control declared for C01",
+      "mutation": "control_removed",
+      "target": "pack_side/negative_control_record.json"
+    }
+  ],
+  "format": "pack-side.negative-control-record.v0",
+  "format_note": "format label only, not a schema; schema remains mbcad.receipt.v0"
+}

@@ -31,9 +31,9 @@ class PreregisteredChecksTest(unittest.TestCase):
     def test_verify_ok(self):
         proc = run(["--verify"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("executable rows: 18  stored rows: 18  matched rows: 18", proc.stdout)
-        self.assertIn("recorded spec changes: 0  spec changes used: 0", proc.stdout)
-        self.assertIn("goal fixed before run: 18/18", proc.stdout)
+        self.assertIn("executable rows: 19  stored rows: 19  matched rows: 19", proc.stdout)
+        self.assertIn("recorded spec changes: 1  spec changes used: 0", proc.stdout)
+        self.assertIn("goal fixed before run: 19/19", proc.stdout)
         self.assertIn("uncovered stages (7):", proc.stdout)
         self.assertIn("verify: ok", proc.stdout)
         self.assertIn("closed is never certified", proc.stdout)
@@ -45,9 +45,9 @@ class PreregisteredChecksTest(unittest.TestCase):
         self.assertEqual(a.stdout, b.stdout)
         rec = json.loads(a.stdout)
         self.assertTrue(rec["ok"])
-        self.assertEqual(rec["executable_rows"], 18)
-        self.assertEqual(rec["matched_rows"], 18)
-        self.assertEqual(len(rec["rows"]), 18)
+        self.assertEqual(rec["executable_rows"], 19)
+        self.assertEqual(rec["matched_rows"], 19)
+        self.assertEqual(len(rec["rows"]), 19)
         self.assertEqual(len(rec["uncovered_stages"]), 7)
         ids = [r["claim_id"] for r in rec["rows"]]
         self.assertEqual(ids, sorted(ids))
@@ -175,8 +175,8 @@ class PreregisteredChecksTest(unittest.TestCase):
 
     def test_note_status_and_uncovered(self):
         text = NOTE.read_text(encoding="utf-8")
-        self.assertIn("18 executable", text)
-        self.assertIn("18/18", text)
+        self.assertIn("19 executable", text)
+        self.assertIn("19/19", text)
         self.assertIn("claim_command_execution", text)
         self.assertIn("git_history_ordering", text)
         self.assertIn(

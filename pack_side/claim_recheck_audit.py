@@ -104,6 +104,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C25": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C26": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C27": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C28": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -824,10 +825,10 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         "C27",
         "pack_side/preregistered_checks_note.md",
-        "Pre-registered checks of the executable audit rows: 18 executable rows "
+        "Pre-registered checks of the executable audit rows: 19 executable rows "
         "each have a stored expected exit code and markers with a digest of that "
-        "expectation; the live expectation matches the stored expectation on 18/18 "
-        "rows, 0 spec changes are recorded, and each row records that the checked "
+        "expectation; the live expectation matches the stored expectation on 19/19 "
+        "rows, 1 spec change is recorded, and each row records that the checked "
         "goal was fixed before the run; 7 uncovered stages are listed beside the verdict.",
         EXECUTABLE,
         (
@@ -835,9 +836,9 @@ CLAIMS: tuple[Claim, ...] = (
                 ("preregistered_checks.py", "--verify"),
                 0,
                 (
-                    "executable rows: 18  stored rows: 18  matched rows: 18",
-                    "recorded spec changes: 0  spec changes used: 0",
-                    "goal fixed before run: 18/18",
+                    "executable rows: 19  stored rows: 19  matched rows: 19",
+                    "recorded spec changes: 1  spec changes used: 0",
+                    "goal fixed before run: 19/19",
                     "uncovered stages (7):",
                     "verify: ok",
                 ),
@@ -846,6 +847,35 @@ CLAIMS: tuple[Claim, ...] = (
         kill_condition=(
             "falsified if python3 preregistered_checks.py --verify: exit code "
             "is not 0, the command cannot run, stdout lacks any of the 5 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
+    Claim(
+        "C28",
+        "pack_side/negative_control_record_note.md",
+        "Negative-control record for the executable audit rows: 19 executable rows "
+        "each have one negative control run in a temporary copy, 19/19 unchanged "
+        "baselines are accepted and 19/19 negative controls are rejected; audit "
+        "integrity is not theorem truth; 9 uncovered stages are listed beside the verdict.",
+        EXECUTABLE,
+        (
+            Step(
+                ("negative_control_record.py", "--verify"),
+                0,
+                (
+                    "executable rows: 19  negative controls: 19  rejected: 19  accepted: 0",
+                    "unchanged baselines accepted: 19/19",
+                    "unfinished or baseline failed: 0",
+                    "source files unchanged: True",
+                    "audit integrity is not theorem truth",
+                    "uncovered stages (9):",
+                    "verify: ok",
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 negative_control_record.py --verify: exit code "
+            "is not 0, the command cannot run, stdout lacks any of the 7 expected "
             "marker(s); otherwise not-yet-falsified"
         ),
     ),
@@ -1050,6 +1080,7 @@ SEPARATE_PACK_CLAIMS = {
     "C25": "recorded-receipt-residual",
     "C26": "operand-order",
     "C27": "preregistered",
+    "C28": "negative-control",
 }
 
 
