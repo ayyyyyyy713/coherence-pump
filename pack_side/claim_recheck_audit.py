@@ -224,7 +224,9 @@ CLAIMS: tuple[Claim, ...] = (
         "C01",
         "pack_side/residual_dual_order_note.md",
         "Five worked examples give (preperiod, period) (3, 1), (3, 4), (0, 162), "
-        "(0, 5), (5, 1); max_steps hit gives closed=False, period=None.",
+        "(0, 5), (5, 1); max_steps hit gives closed=False, period=None. Predicted closing bounds derived before "
+        "the run from each declared rule and start are 11, 15, 243, 5, and 625; observed "
+        "min_closing_steps are 4, 7, 162, 5, and 6, all within those bounds: 5/5 not-yet-falsified, 0 falsified.",
         EXECUTABLE,
         (
             Step(
@@ -239,11 +241,24 @@ CLAIMS: tuple[Claim, ...] = (
                     "fail-closed demo (max_steps=2): closed=False period=None",
                 ),
             ),
+            Step(
+                ("residual_dual_order.py", "--step-limit-independence"),
+                0,
+                (
+                    "predicted_closing_bound=11 min_closing_steps=4 prediction_status=not-yet-falsified",
+                    "predicted_closing_bound=15 min_closing_steps=7 prediction_status=not-yet-falsified",
+                    "predicted_closing_bound=243 min_closing_steps=162 prediction_status=not-yet-falsified",
+                    "predicted_closing_bound=5 min_closing_steps=5 prediction_status=not-yet-falsified",
+                    "predicted_closing_bound=625 min_closing_steps=6 prediction_status=not-yet-falsified",
+                    "predicted closing bounds: 5/5 not-yet-falsified, 0 falsified",
+                ),
+            ),
         ),
         kill_condition=(
             "falsified if python3 residual_dual_order.py: exit code is not 0, the "
-            "command cannot run, stdout lacks any of the 6 expected marker(s); "
-            "otherwise not-yet-falsified"
+            "command cannot run, stdout lacks any of the 6 expected marker(s); or python3 residual_dual_order.py "
+            "--step-limit-independence: exit code is not 0, the command cannot run, stdout lacks any of "
+            "the 6 expected marker(s); otherwise not-yet-falsified"
         ),
     ),
     Claim(
@@ -830,7 +845,7 @@ CLAIMS: tuple[Claim, ...] = (
         "Pre-registered checks of the executable audit rows: 21 executable rows "
         "each have a stored expected exit code and markers with a digest of that "
         "expectation; the live expectation matches the stored expectation on 21/21 "
-        "rows, 5 spec changes are recorded, and each row records that the checked "
+        "rows, 7 spec changes are recorded, and each row records that the checked "
         "goal was fixed before the run; 7 uncovered stages are listed beside the verdict.",
         EXECUTABLE,
         (
@@ -839,7 +854,7 @@ CLAIMS: tuple[Claim, ...] = (
                 0,
                 (
                     "executable rows: 21  stored rows: 21  matched rows: 21",
-                    "recorded spec changes: 5  spec changes used: 0",
+                    "recorded spec changes: 7  spec changes used: 0",
                     "goal fixed before run: 21/21",
                     "uncovered stages (7):",
                     "verify: ok",

@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 Q = chr(96)
 
 EXPECTED = {
-    "C01": ("separate-verifier", "claim-output", True, 7),
+    "C01": ("separate-verifier", "claim-output", True, 14),
     "C02": ("separate-verifier", "claim-output", True, 8),
     "C03": ("separate-verifier", "claim-output", True, 10),
     "C04": ("separate-verifier", "claim-output", True, 5),

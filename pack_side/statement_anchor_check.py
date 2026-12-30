@@ -61,9 +61,9 @@ class StatementAnchor:
 STATEMENTS: tuple[StatementAnchor, ...] = (
     StatementAnchor(
         "C01", "pack_side/residual_dual_order_note.md",
-        "450e2659b7d64b039d8a38d474976847443a774dda033d31eeb2eb411b91a82c",
+        "0b65ca8f772ec8e2a3192c8c7b4bfa9f075ff8783a22945ccdc3ace4ef2fcea9",
         ("(3,2,1)", "| 3 | 1 |", "| 3 | 4 |", "| 0 | 162 |", "| 0 | 5 |", "| 5 | 1 |",
-         "closed=False", "period=None"),
+         "closed=False", "period=None", "243", "625", "5/5 not-yet-falsified, 0 falsified"),
     ),
     StatementAnchor(
         "C02", "pack_side/residual_ledger_note.md",
@@ -164,7 +164,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "fe77157ac322189e315ba0973d5e1e4d33fdcce153f37563f4b5109fcc0ae4c4",
+        "087c9cea3d6812b0316947f1f4380a1f43cc27bee5030a7bd678d78675b7e52c",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
@@ -210,7 +210,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C27", "pack_side/preregistered_checks_note.md",
-        "98953a7d49f3cfbe9424c78e5fc39ab667a55503aed9f5d525a398dc9a1aa88e",
+        "0b14e39e9275c300cd9a67793ef8db6d1043f6b069981f08d27e7fb42c1c7f76",
         ("executable audit rows", "21/21", "uncovered stages",
          "claim_command_execution", "git_history_ordering"),
     ),

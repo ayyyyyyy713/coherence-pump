@@ -23,7 +23,9 @@ Step-limit independence
 ``--json``) records, for every worked example, the smallest step limit at
 which the orbit closes and re-runs the orbit at larger limits. Above that
 limit, (preperiod, period) and the digest of the closure orbit must not
-change.
+change. Before any run, each worked example gets a predicted closing bound
+derived from its declared rule and start. The observed min_closing_steps must
+be at most that bound; otherwise the row is falsified and the record fails.
 
 Dual readings (row L6)
 ----------------------
@@ -41,6 +43,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -60,6 +63,8 @@ __all__ = [
     "STATUS_NOT_CLOSED_WITHIN_BUDGET",
     "STATUS_NOT_CLOSED",
     "STEP_LIMIT_FORMAT",
+    "DeclaredRule",
+    "predict_closing_bound",
     "closure_orbit",
     "orbit_digest",
     "step_limit_independence",
@@ -294,11 +299,136 @@ def ducci_step(t: tuple[int, ...]) -> tuple[int, ...]:
     return tuple(abs(t[i] - t[(i + 1) % n]) for i in range(n))
 
 
+
+def _is_int(x: Any) -> bool:
+    return type(x) is int
+
+
+@dataclass(frozen=True)
+class DeclaredRule:
+    """A declared deterministic rule, used both to derive the closing bound
+    and to run the worked example.
+
+    tighter names an invariant subset that the rule declares. It is a method
+    name, never a numeric bound. The bound is always computed from this
+    declaration and the start.
+    """
+    kind: str
+    modulus: int | None = None
+    operand: int | None = None
+    tighter: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "modulus": self.modulus,
+            "operand": self.operand,
+            "tighter": self.tighter,
+        }
+
+    def __call__(self, state: Any) -> Any:
+        if self.kind == "bulgarian":
+            return bulgarian_step(state)
+        if self.kind == "modular-multiply":
+            return (self.operand * state) % self.modulus
+        if self.kind == "modular-add":
+            return (state + self.operand) % self.modulus
+        if self.kind == "ducci":
+            return ducci_step(state)
+        raise ValueError("unknown declared rule %r" % (self.kind,))
+
+
+ALLOWED_TIGHTER = {
+    "bulgarian": (),
+    "modular-multiply": ("gcd-class",),
+    "modular-add": ("additive-subgroup",),
+    "ducci": ("difference-range",),
+}
+
+
+def predict_closing_bound(rule: Any, start: Any) -> dict[str, Any]:
+    """Derive an upper bound on preperiod + period before running the rule.
+
+    The bound is the number of states in a finite set that contains the start
+    and is closed under the declared rule, or the size of a declared invariant
+    subset. The rule itself is not applied here.
+    """
+    if not isinstance(rule, DeclaredRule):
+        raise ValueError("no declared finite rule from which to derive a closing bound")
+    kind = rule.kind
+    if not isinstance(kind, str) or kind not in ALLOWED_TIGHTER:
+        raise ValueError("unknown declared rule %r" % (kind,))
+    if rule.tighter is not None and rule.tighter not in ALLOWED_TIGHTER[kind]:
+        raise ValueError("declared tighter bound %r does not apply to %s" % (rule.tighter, kind))
+    start = freeze(start)
+    if kind in ("modular-multiply", "modular-add"):
+        m = rule.modulus
+        if not _is_int(m) or m < 1 or not _is_int(rule.operand):
+            raise ValueError("modular rule needs a positive integer modulus and an integer operand")
+        if not _is_int(start) or not 0 <= start < m:
+            raise ValueError("modular start must be an integer residue in 0..modulus-1")
+        bound = m
+        derivation = "%d residues modulo %d" % (m, m)
+        if rule.tighter == "gcd-class":
+            if math.gcd(rule.operand, m) != 1:
+                raise ValueError("gcd-class requires a multiplier coprime to the modulus")
+            g = math.gcd(start, m)
+            bound = sum(1 for x in range(m) if math.gcd(x, m) == g)
+            derivation = "%d residues modulo %d with gcd %d" % (bound, m, g)
+        elif rule.tighter == "additive-subgroup":
+            bound = m // math.gcd(rule.operand, m)
+            derivation = "%d / gcd(%d, %d) = %d residues in the additive subgroup coset" % (
+                m, rule.operand, m, bound)
+    else:
+        if rule.modulus is not None or rule.operand is not None:
+            raise ValueError("%s takes neither modulus nor operand" % kind)
+        if (not isinstance(start, tuple) or not start
+                or not all(_is_int(x) and x >= 0 for x in start)):
+            raise ValueError("%s start must be a non-empty tuple of non-negative integers" % kind)
+        if kind == "bulgarian":
+            if any(x < 1 for x in start) or list(start) != sorted(start, reverse=True):
+                raise ValueError("bulgarian start must be positive piles in nonincreasing order")
+            n = sum(start)
+            counts = [0] * (n + 1)
+            counts[0] = 1
+            for part in range(1, n + 1):
+                for total in range(part, n + 1):
+                    counts[total] += counts[total - part]
+            bound = counts[n]
+            derivation = "p(%d) = %d integer partitions of %d" % (n, bound, n)
+        else:
+            k = len(start)
+            m = max(start)
+            bound = (m + 1) ** k
+            derivation = "(%d + 1)^%d = %d tuples with entries in 0..%d" % (m, k, bound, m)
+            if rule.tighter == "difference-range":
+                d = max(start) - min(start)
+                extra = 0 if m <= d else 1
+                tighter = (d + 1) ** k + extra
+                if tighter < bound:
+                    bound = tighter
+                    derivation = "(%d + 1)^%d + %d = %d difference-range tuples and start" % (
+                        d, k, extra, bound)
+    return {
+        "declared_rule": rule.as_dict(),
+        "start": _plain(start),
+        "predicted_closing_bound": bound,
+        "bound_derivation": derivation,
+    }
+
+
+def prediction_status(minimum: Any, bound: Any) -> str:
+    """not-yet-falsified only for an integer observation within an integer bound."""
+    if _is_int(minimum) and _is_int(bound) and minimum >= 1 and bound >= 1 and minimum <= bound:
+        return "not-yet-falsified"
+    return "falsified"
+
+
 EXAMPLES: tuple[Example, ...] = (
     Example(
         name="Bulgarian solitaire n=6 from (6,)",
         config=(6,),
-        rule=bulgarian_step,
+        rule=DeclaredRule("bulgarian"),
         dual_map=tail_cycle_split,
         closing_rule="bulgarian_step; reaches the fixed point (3, 2, 1)",
         expected=(3, 1),
@@ -306,7 +436,7 @@ EXAMPLES: tuple[Example, ...] = (
     Example(
         name="Bulgarian solitaire n=7 from (7,)",
         config=(7,),
-        rule=bulgarian_step,
+        rule=DeclaredRule("bulgarian"),
         dual_map=tail_cycle_split,
         closing_rule="bulgarian_step; 7 is not triangular, so the cycle is longer than 1",
         expected=(3, 4),
@@ -314,7 +444,7 @@ EXAMPLES: tuple[Example, ...] = (
     Example(
         name="Order of 2 mod 243 from x=1",
         config=1,
-        rule=double_mod_243,
+        rule=DeclaredRule("modular-multiply", modulus=243, operand=2),
         dual_map=period_factorization,
         closing_rule="x -> 2x mod 243; period is the multiplicative order of 2",
         expected=(0, 162),
@@ -322,7 +452,7 @@ EXAMPLES: tuple[Example, ...] = (
     Example(
         name="Five-arm rotation by 72 degrees from arm 0",
         config=0,
-        rule=rotate_five,
+        rule=DeclaredRule("modular-add", modulus=5, operand=1),
         dual_map=return_word(lambda arm: 72 * arm),
         closing_rule="arm -> arm + 1 mod 5; word lists the angle in degrees",
         expected=(0, 5),
@@ -330,7 +460,7 @@ EXAMPLES: tuple[Example, ...] = (
     Example(
         name="Ducci on (1, 2, 3, 4)",
         config=(1, 2, 3, 4),
-        rule=ducci_step,
+        rule=DeclaredRule("ducci"),
         dual_map=tail_cycle_split,
         closing_rule="ducci_step; reaches (0, 0, 0, 0)",
         expected=(5, 1),
@@ -405,11 +535,33 @@ def _budget_view(r: OrbitResult) -> dict[str, Any]:
 
 def step_limit_independence(examples: tuple[Example, ...] = EXAMPLES) -> dict[str, Any]:
     """Deterministic step-limit independence record for the worked examples."""
-    rows: list[dict[str, Any]] = []
+    examples = tuple(examples)
+    predictions: list[tuple[dict[str, Any], str | None]] = []
     for ex in examples:
-        full = residual_dual_order(ex.config, ex.rule)
+        try:
+            predictions.append((predict_closing_bound(ex.rule, ex.config), None))
+        except (ValueError, TypeError) as exc:
+            predictions.append(({
+                "declared_rule": None,
+                "start": None,
+                "predicted_closing_bound": None,
+                "bound_derivation": None,
+            }, str(exc)))
+    rows: list[dict[str, Any]] = []
+    for ex, (prediction, prediction_problem) in zip(examples, predictions):
         row: dict[str, Any] = {"name": ex.name}
+        row.update(prediction)
+        if prediction_problem is not None and isinstance(ex.rule, DeclaredRule):
+            row.update({
+                "prediction_status": "falsified",
+                "ok": False,
+                "problem": "no predicted closing bound: " + prediction_problem,
+            })
+            rows.append(row)
+            continue
+        full = residual_dual_order(ex.config, ex.rule)
         if not full.closed:
+            row["prediction_status"] = "falsified"
             row["ok"] = False
             row["problem"] = "example does not close at the default step limit"
             rows.append(row)
@@ -443,7 +595,9 @@ def step_limit_independence(examples: tuple[Example, ...] = EXAMPLES) -> dict[st
             and below.steps_taken == minimum - 1
         )
         min_ok = at_min.closed and at_min.status == STATUS_CLOSED and at_min.steps_taken == minimum
+        predicted_status = prediction_status(minimum, prediction["predicted_closing_bound"])
         row.update({
+            "prediction_status": predicted_status,
             "preperiod": full.preperiod,
             "period": full.period,
             "min_closing_steps": minimum,
@@ -452,8 +606,16 @@ def step_limit_independence(examples: tuple[Example, ...] = EXAMPLES) -> dict[st
             "runs": runs,
             "invariant": invariant,
             "orbit_sha256": reference[2],
-            "ok": bool(below_ok and min_ok and invariant and reference[2] is not None),
+            "ok": bool(below_ok and min_ok and invariant and reference[2] is not None
+                       and predicted_status == "not-yet-falsified"),
         })
+        if predicted_status == "falsified":
+            row["problem"] = (
+                "no predicted closing bound: " + prediction_problem
+                if prediction_problem is not None else
+                "min_closing_steps=%s exceeds or does not match predicted_closing_bound=%s"
+                % (minimum, prediction["predicted_closing_bound"])
+            )
         rows.append(row)
     return {
         "format": STEP_LIMIT_FORMAT,
@@ -471,13 +633,19 @@ def format_step_limit_record(rec: dict[str, Any]) -> str:
     ]
     for row in rec["examples"]:
         if "min_closing_steps" not in row:
-            lines.append("- %s: %s" % (row["name"], row.get("problem")))
+            lines.append("- %s: %s prediction_status=%s" % (
+                row["name"], row.get("problem"), row.get("prediction_status")))
             continue
         below = row["below_min"]
         lines.append("- %s" % row["name"])
         lines.append(
             "    preperiod=%s period=%s min_closing_steps=%s"
             % (row["preperiod"], row["period"], row["min_closing_steps"])
+        )
+        lines.append(
+            "    predicted_closing_bound=%s min_closing_steps=%s prediction_status=%s"
+            % (row.get("predicted_closing_bound"), row["min_closing_steps"],
+               row.get("prediction_status"))
         )
         lines.append(
             "    max_steps=%s: closed=%s status=%s budget_exhausted=%s"
@@ -487,6 +655,11 @@ def format_step_limit_record(rec: dict[str, Any]) -> str:
             "    limits=%s invariant=%s orbit_sha256=%s"
             % (",".join(str(run["max_steps"]) for run in row["runs"]), row["invariant"], row["orbit_sha256"])
         )
+    total = len(rec["examples"])
+    held = sum(1 for row in rec["examples"] if row.get("prediction_status") == "not-yet-falsified")
+    falsified = total - held
+    lines.append("predicted closing bounds: %d/%d not-yet-falsified, %d falsified" % (
+        held, total, falsified))
     return "\n".join(lines) + "\n"
 
 

@@ -10,7 +10,8 @@ with the anchors the claim-to-recheck audit states:
   detection and step functions written separately here; and the step-limit
   independence record printed by residual_dual_order.py
   --step-limit-independence --json, recomputed with the same separate Floyd
-  cycle detection;
+  cycle detection, and each predicted closing bound is recomputed before
+  the orbit from the verifier's own copy of the declared rules;
 * (b) the 97-row summary of residual_ledger.py, recounted from
   harness/136/ledger.csv with stdlib csv;
 * (d) the open-row residual structure of open_row_residual_structure.py: the
@@ -976,15 +977,157 @@ def step_limits_above(minimum: int) -> list[int]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Predicted closing bounds, counted separately before the orbit is run.
+# These are the verifier's own copies of the declared rules.
+# ---------------------------------------------------------------------------
+
+CLOSING_BOUND_RULES = {
+    "Bulgarian solitaire n=6 from (6,)": ("bulgarian", None, None, None),
+    "Bulgarian solitaire n=7 from (7,)": ("bulgarian", None, None, None),
+    "Order of 2 mod 243 from x=1": ("modular-multiply", 243, 2, None),
+    "Five-arm rotation by 72 degrees from arm 0": ("modular-add", 5, 1, None),
+    "Ducci on (1, 2, 3, 4)": ("ducci", None, None, None),
+}
+
+
+def closing_bound_declaration(name: str) -> dict[str, Any]:
+    kind, modulus, operand, tighter = CLOSING_BOUND_RULES[name]
+    return {"kind": kind, "modulus": modulus, "operand": operand, "tighter": tighter}
+
+
+def recompute_closing_bound(declared: Any, start: Any) -> dict[str, Any]:
+    """Count a finite invariant set from a declared rule and start."""
+    import math
+
+    def integer(v: Any) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    if not isinstance(declared, dict) or set(declared) != {"kind", "modulus", "operand", "tighter"}:
+        raise ValueError("malformed declared rule")
+    kind = declared["kind"]
+    modulus = declared["modulus"]
+    operand = declared["operand"]
+    tighter = declared["tighter"]
+    if isinstance(start, list):
+        start = tuple(start)
+    permitted = {
+        "bulgarian": (None,),
+        "modular-multiply": (None, "gcd-class"),
+        "modular-add": (None, "additive-subgroup"),
+        "ducci": (None, "difference-range"),
+    }
+    if not isinstance(kind, str) or kind not in permitted or tighter not in permitted[kind]:
+        raise ValueError("unknown declared rule or tighter bound")
+
+    if kind in ("modular-multiply", "modular-add"):
+        if not integer(modulus) or modulus < 1 or not integer(operand):
+            raise ValueError("invalid modular parameters")
+        if not integer(start) or start < 0 or start >= modulus:
+            raise ValueError("invalid modular start")
+        residues = range(modulus)
+        number = len(residues)
+        derivation = "%d residues modulo %d" % (number, modulus)
+        if tighter == "gcd-class":
+            if math.gcd(operand, modulus) != 1:
+                raise ValueError("multiplier is not coprime to the modulus")
+            common = math.gcd(start, modulus)
+            number = len([x for x in residues if math.gcd(x, modulus) == common])
+            derivation = "%d residues modulo %d with gcd %d" % (number, modulus, common)
+        elif tighter == "additive-subgroup":
+            divisor = math.gcd(operand, modulus)
+            number, remainder = divmod(modulus, divisor)
+            derivation = "%d / gcd(%d, %d) = %d residues in the additive subgroup coset" % (
+                modulus, operand, modulus, number)
+    else:
+        if modulus is not None or operand is not None:
+            raise ValueError("unexpected modular parameters")
+        if (not isinstance(start, tuple) or len(start) == 0
+                or any((not integer(v)) or v < 0 for v in start)):
+            raise ValueError("invalid tuple start")
+        if kind == "bulgarian":
+            if 0 in start or tuple(sorted(start))[::-1] != start:
+                raise ValueError("invalid Bulgarian start")
+            n = sum(start)
+            # Count partitions by their largest permitted part.
+            previous = [1] + [0] * n
+            for largest in range(1, n + 1):
+                current = list(previous)
+                for total in range(largest, n + 1):
+                    current[total] += current[total - largest]
+                previous = current
+            number = previous[n]
+            derivation = "p(%d) = %d integer partitions of %d" % (n, number, n)
+        else:
+            width = len(start)
+            largest = max(start)
+
+            def cube(top: int) -> int:
+                value = 1
+                for _ in range(width):
+                    value *= top + 1
+                return value
+
+            number = cube(largest)
+            derivation = "(%d + 1)^%d = %d tuples with entries in 0..%d" % (
+                largest, width, number, largest)
+            if tighter == "difference-range":
+                span = largest - min(start)
+                outside = int(not all(v <= span for v in start))
+                candidate = cube(span) + outside
+                if candidate < number:
+                    number = candidate
+                    derivation = "(%d + 1)^%d + %d = %d difference-range tuples and start" % (
+                        span, width, outside, number)
+    return {
+        "declared_rule": dict(declared),
+        "start": list(start) if isinstance(start, tuple) else start,
+        "predicted_closing_bound": number,
+        "bound_derivation": derivation,
+    }
+
+
+def recompute_prediction_status(minimum: Any, bound: Any) -> str:
+    if type(minimum) is not int or type(bound) is not int:
+        return "falsified"
+    if bound < 1 or minimum < 1 or minimum > bound:
+        return "falsified"
+    return "not-yet-falsified"
+
+
+def declared_order_step(declared: dict[str, Any], state: Any) -> Any:
+    kind = declared["kind"]
+    if kind == "bulgarian":
+        return step_bulgarian(state)
+    if kind == "modular-multiply":
+        return (state * declared["operand"]) % declared["modulus"]
+    if kind == "modular-add":
+        return (state + declared["operand"]) % declared["modulus"]
+    if kind == "ducci":
+        return step_ducci(state)
+    raise ValueError("unknown declared rule")
+
+
 def recompute_step_limit_record() -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
+    predicted = {
+        name: recompute_closing_bound(closing_bound_declaration(name), start)
+        for name, start, _step, _mu, _lam in ORDER_EXAMPLES
+    }
     for name, start, step, mu, lam in ORDER_EXAMPLES:
+        def declared_step(state: Any, _name: str = name) -> Any:
+            return declared_order_step(closing_bound_declaration(_name), state)
+
+        step = declared_step
         preperiod, period = floyd_closure(start, step)
         minimum = preperiod + period
         below = floyd_budget_run(start, step, minimum - 1)
         runs = [floyd_budget_run(start, step, limit) for limit in step_limits_above(minimum)]
         ref = (runs[0]["preperiod"], runs[0]["period"], runs[0]["orbit_sha256"])
+        status = recompute_prediction_status(minimum, predicted[name]["predicted_closing_bound"])
         out[name] = {
+            **predicted[name],
+            "prediction_status": status,
             "claim_pair": (mu, lam),
             "preperiod": preperiod,
             "period": period,
@@ -1006,6 +1149,7 @@ def recompute_step_limit_record() -> dict[str, dict[str, Any]]:
             and below["status"] == "not_closed_within_budget"
             and out[name]["at_min_closes"]
             and out[name]["invariant"]
+            and status == "not-yet-falsified"
         )
     return out
 
@@ -1032,12 +1176,32 @@ def check_step_limit_independence(pack_side: Path = HERE) -> Checks:
     own = recompute_step_limit_record()
     ch.expect("C01", "step-limit independence: printed example names",
               sorted(rows), sorted(own))
+    ch.expect("C01", "step-limit independence: printed row count",
+              len(printed["examples"]), len(own))
     for name, mine in own.items():
         ch.expect("C01", name + ": step-limit independence recomputed record ok", mine["ok"], True)
         row = rows.get(name)
         if row is None:
             ch.fail("C01", name + ": step-limit independence row printed", "row missing")
             continue
+        try:
+            from_record = recompute_closing_bound(row.get("declared_rule"), row.get("start"))
+        except (ValueError, TypeError) as exc:
+            ch.fail("C01", name + ": predicted closing bound derived from printed declaration", str(exc))
+        else:
+            ch.expect("C01", name + ": predicted closing bound derived from printed declaration",
+                      canon([row.get("predicted_closing_bound"), row.get("bound_derivation")]),
+                      canon([from_record["predicted_closing_bound"], from_record["bound_derivation"]]))
+        ch.expect("C01", name + ": min_closing_steps within recomputed predicted closing bound",
+                  recompute_prediction_status(row.get("min_closing_steps"),
+                                              mine["predicted_closing_bound"]),
+                  "not-yet-falsified")
+        for key in ("declared_rule", "start", "predicted_closing_bound", "bound_derivation",
+                    "prediction_status"):
+            present = key in row
+            ch.expect("C01", name + ": step-limit independence printed " + key + " equals recomputed",
+                      canon(row.get(key)) if present else None,
+                      canon(mine[key]))
         for key in ("preperiod", "period", "min_closing_steps", "below_min", "at_min_closes",
                     "runs", "invariant", "orbit_sha256", "ok"):
             ch.expect("C01", name + ": step-limit independence printed " + key + " equals recomputed",
@@ -2290,7 +2454,7 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
     ch.expect("C27", "recomputed executable rows", len(live), 21)
     rows = stored.get("rows") if isinstance(stored.get("rows"), list) else []
     ch.expect("C27", "stored rows", len(rows), 21)
-    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}, {'claim_id': 'C27', 'new_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd'}, {'claim_id': 'C28', 'new_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58'}, {'claim_id': 'C27', 'previous_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'new_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.'}, {'claim_id': 'C28', 'previous_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'new_expectation_sha256': 'b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.'}])
+    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}, {'claim_id': 'C27', 'new_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd'}, {'claim_id': 'C28', 'new_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58'}, {'claim_id': 'C27', 'new_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac'}, {'claim_id': 'C28', 'new_expectation_sha256': 'b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11'}, {'claim_id': 'C01', 'previous_expectation_sha256': 'f5a1b6e444ae0f5eaf16c46ee2ace6efe349181e1ed36ba0b7f64eb45e3d9287', 'new_expectation_sha256': '50073c37f3fb05d0e6e1d3355ba56348cbc8782311ea4f58644e69d07a33d2e8', 'note': 'C01 extended with the step-limit independence record and its predicted closing bounds derived before the run from each declared rule and start; the original C01 command and markers are kept.'}, {'claim_id': 'C27', 'previous_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d', 'new_expectation_sha256': 'c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09', 'note': 'C01 extended with predicted closing bounds; the stored C27 expectation is updated to the new count of recorded spec changes, including this one, and records this spec change.'}])
     stored_by = {}
     digest_ok = True
     fixed_ok = True
@@ -2327,7 +2491,7 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
     ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 21)
     ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 21)
     ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 21)
-    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 5)
+    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 7)
     ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 21)
     printed_rows = printed.get("rows") if isinstance(printed.get("rows"), list) else []
     printed_digests = {r.get("claim_id"): r.get("expectation_sha256") for r in printed_rows if isinstance(r, dict)}

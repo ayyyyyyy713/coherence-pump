@@ -23,10 +23,27 @@
               "fail-closed demo (max_steps=2): closed=False period=None"
             ],
             "stdout_sha256": null
+          },
+          {
+            "args": [
+              "residual_dual_order.py",
+              "--step-limit-independence"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "predicted_closing_bound=11 min_closing_steps=4 prediction_status=not-yet-falsified",
+              "predicted_closing_bound=15 min_closing_steps=7 prediction_status=not-yet-falsified",
+              "predicted_closing_bound=243 min_closing_steps=162 prediction_status=not-yet-falsified",
+              "predicted_closing_bound=5 min_closing_steps=5 prediction_status=not-yet-falsified",
+              "predicted_closing_bound=625 min_closing_steps=6 prediction_status=not-yet-falsified",
+              "predicted closing bounds: 5/5 not-yet-falsified, 0 falsified"
+            ],
+            "stdout_sha256": null
           }
         ]
       },
-      "expectation_sha256": "f5a1b6e444ae0f5eaf16c46ee2ace6efe349181e1ed36ba0b7f64eb45e3d9287",
+      "expectation_sha256": "50073c37f3fb05d0e6e1d3355ba56348cbc8782311ea4f58644e69d07a33d2e8",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -572,7 +589,7 @@
             "file_sha256": null,
             "stdout_markers": [
               "executable rows: 21  stored rows: 21  matched rows: 21",
-              "recorded spec changes: 5  spec changes used: 0",
+              "recorded spec changes: 7  spec changes used: 0",
               "goal fixed before run: 21/21",
               "uncovered stages (7):",
               "verify: ok"
@@ -581,7 +598,7 @@
           }
         ]
       },
-      "expectation_sha256": "a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d",
+      "expectation_sha256": "c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -712,6 +729,18 @@
       "new_expectation_sha256": "b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065",
       "note": "C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.",
       "previous_expectation_sha256": "e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11"
+    },
+    {
+      "claim_id": "C01",
+      "new_expectation_sha256": "50073c37f3fb05d0e6e1d3355ba56348cbc8782311ea4f58644e69d07a33d2e8",
+      "note": "C01 extended with the step-limit independence record and its predicted closing bounds derived before the run from each declared rule and start; the original C01 command and markers are kept.",
+      "previous_expectation_sha256": "f5a1b6e444ae0f5eaf16c46ee2ace6efe349181e1ed36ba0b7f64eb45e3d9287"
+    },
+    {
+      "claim_id": "C27",
+      "new_expectation_sha256": "c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09",
+      "note": "C01 extended with predicted closing bounds; the stored C27 expectation is updated to the new count of recorded spec changes, including this one, and records this spec change.",
+      "previous_expectation_sha256": "a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d"
     }
   ]
 }

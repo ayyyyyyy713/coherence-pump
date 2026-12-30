@@ -32,7 +32,7 @@ class PreregisteredChecksTest(unittest.TestCase):
         proc = run(["--verify"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("executable rows: 21  stored rows: 21  matched rows: 21", proc.stdout)
-        self.assertIn("recorded spec changes: 5  spec changes used: 0", proc.stdout)
+        self.assertIn("recorded spec changes: 7  spec changes used: 0", proc.stdout)
         self.assertIn("goal fixed before run: 21/21", proc.stdout)
         self.assertIn("uncovered stages (7):", proc.stdout)
         self.assertIn("verify: ok", proc.stdout)

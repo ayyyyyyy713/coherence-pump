@@ -7,6 +7,7 @@ repository and change only the copy.
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import residual_dual_order as rdo
 import verify_pack_computations as vpc
@@ -287,6 +289,193 @@ class TestSeparateVerifier(_CopyCase):
         # A wrong step rule changes the recomputed minimum and pair.
         preperiod, period = vpc.floyd_closure(0, lambda arm: (arm + 1) % 4)
         self.assertEqual((preperiod, period), (0, 4))
+
+
+class TestPredictedClosingBound(unittest.TestCase):
+    EXPECTED = {
+        "Bulgarian solitaire n=6 from (6,)": 11,
+        "Bulgarian solitaire n=7 from (7,)": 15,
+        "Order of 2 mod 243 from x=1": 243,
+        "Five-arm rotation by 72 degrees from arm 0": 5,
+        "Ducci on (1, 2, 3, 4)": 625,
+    }
+
+    def test_bounds_and_observations(self):
+        rec = rdo.step_limit_independence()
+        self.assertTrue(rec["ok"])
+        for row in rec["examples"]:
+            with self.subTest(row["name"]):
+                self.assertEqual(row["predicted_closing_bound"], self.EXPECTED[row["name"]])
+                self.assertLessEqual(row["min_closing_steps"], row["predicted_closing_bound"])
+                self.assertEqual(row["prediction_status"], "not-yet-falsified")
+                self.assertIn(str(row["predicted_closing_bound"]), row["bound_derivation"])
+
+    def test_all_predictions_precede_every_run(self):
+        events = []
+        predict = rdo.predict_closing_bound
+        run = rdo.residual_dual_order
+
+        def traced_predict(rule, start):
+            events.append("predict")
+            return predict(rule, start)
+
+        def traced_run(*args, **kwargs):
+            events.append("run")
+            return run(*args, **kwargs)
+
+        with mock.patch.object(rdo, "predict_closing_bound", traced_predict), \
+                mock.patch.object(rdo, "residual_dual_order", traced_run):
+            rec = rdo.step_limit_independence()
+        self.assertTrue(rec["ok"])
+        self.assertEqual(events[:5], ["predict"] * 5)
+        self.assertNotIn("predict", events[5:])
+
+    def test_bound_follows_declared_rule_and_start(self):
+        cases = [
+            (rdo.DeclaredRule("bulgarian"), (5, 3), 22),
+            (rdo.DeclaredRule("modular-multiply", modulus=11, operand=2), 1, 11),
+            (rdo.DeclaredRule("modular-add", modulus=7, operand=2), 0, 7),
+            (rdo.DeclaredRule("ducci"), (1, 3), 16),
+            (rdo.DeclaredRule("modular-multiply", modulus=243, operand=2, tighter="gcd-class"), 1, 162),
+            (rdo.DeclaredRule("modular-add", modulus=6, operand=2, tighter="additive-subgroup"), 0, 3),
+            (rdo.DeclaredRule("ducci", tighter="difference-range"), (1, 2, 3, 4), 257),
+        ]
+        # Bulgarian partitions of 8 number 22.
+        for rule, start, bound in cases:
+            with self.subTest(rule=rule, start=start):
+                prediction = rdo.predict_closing_bound(rule, start)
+                self.assertEqual(prediction["predicted_closing_bound"], bound)
+                self.assertEqual(
+                    vpc.recompute_closing_bound(rule.as_dict(), list(start) if isinstance(start, tuple) else start),
+                    prediction)
+                ex = rdo.Example("derived", start, rule, rdo.tail_cycle_split, "declared", (0, 0))
+                rec = rdo.step_limit_independence((ex,))
+                self.assertTrue(rec["ok"], rec)
+                self.assertEqual(rec["examples"][0]["predicted_closing_bound"], bound)
+
+    def test_inequality_boundary(self):
+        self.assertEqual(rdo.prediction_status(5, 5), "not-yet-falsified")
+        self.assertEqual(rdo.prediction_status(4, 5), "not-yet-falsified")
+        for minimum, bound in ((6, 5), (5, 0), (None, 5), (5, None), (True, 5), (5, 5.0)):
+            self.assertEqual(rdo.prediction_status(minimum, bound), "falsified")
+            self.assertEqual(vpc.recompute_prediction_status(minimum, bound), "falsified")
+
+    def test_exceeded_bound_falsifies_row(self):
+        original = rdo.predict_closing_bound
+
+        def lowered(rule, start):
+            prediction = original(rule, start)
+            if rule.kind == "modular-add":
+                prediction["predicted_closing_bound"] = 4
+            return prediction
+
+        with mock.patch.object(rdo, "predict_closing_bound", lowered):
+            rec = rdo.step_limit_independence()
+            argv = ["--step-limit-independence"]
+            with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                code = rdo._main(argv)
+        self.assertFalse(rec["ok"])
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            [row["prediction_status"] for row in rec["examples"]],
+            ["not-yet-falsified"] * 3 + ["falsified", "not-yet-falsified"])
+        self.assertFalse(rec["examples"][3]["ok"])
+        self.assertIn("predicted closing bounds: 4/5 not-yet-falsified, 1 falsified", out.getvalue())
+
+    def test_missing_or_invalid_declaration_fails_closed(self):
+        free = rdo.Example("undeclared", 0, lambda x: (x + 1) % 3,
+                           rdo.tail_cycle_split, "undeclared", (0, 3))
+        invalid = [
+            rdo.Example("invalid", (1, 2), rdo.DeclaredRule("bulgarian"),
+                        rdo.tail_cycle_split, "unsorted", (0, 0)),
+            rdo.Example("numeric tighter", 1,
+                        rdo.DeclaredRule("modular-multiply", modulus=5, operand=2, tighter=3),
+                        rdo.tail_cycle_split, "invalid", (0, 0)),
+            rdo.Example("unknown", 0, rdo.DeclaredRule("unknown"),
+                        rdo.tail_cycle_split, "unknown", (0, 0)),
+        ]
+        for ex in [free, *invalid]:
+            with self.subTest(ex.name):
+                rec = rdo.step_limit_independence((ex,))
+                self.assertFalse(rec["ok"])
+                self.assertEqual(rec["examples"][0]["prediction_status"], "falsified")
+                self.assertFalse(rec["examples"][0]["ok"])
+
+    def test_no_bound_argument(self):
+        p = _cli("--step-limit-independence", "--predicted-closing-bound", "1000")
+        self.assertEqual(p.returncode, 2)
+        self.assertEqual(p.stdout, "")
+
+    def test_note_lists_each_bound(self):
+        note = (HERE / "residual_dual_order_note.md").read_text(encoding="utf-8")
+        for row in rdo.step_limit_independence()["examples"]:
+            self.assertIn("| %d | %s | %d | not-yet-falsified |" % (
+                row["predicted_closing_bound"], row["bound_derivation"], row["min_closing_steps"]), note)
+
+    def test_c01_controls_rejected(self):
+        import negative_control_record as nc
+        import preregistered_checks as pc
+
+        stored = {r["claim_id"]: r["expectation"]
+                  for r in pc.load_stored(HERE / "preregistered_checks.json")["rows"]}
+        controls = {c["claim_id"]: c for c in
+                    json.loads((HERE / "negative_control_record.json").read_text(encoding="utf-8"))["controls"]}
+        self.assertEqual(controls["C01"]["mutation"], "orbit_start")
+        with tempfile.TemporaryDirectory(prefix="predicted-bound-") as tmp:
+            copy = Path(tmp)
+            shutil.copytree(HERE, copy / "pack_side", ignore=shutil.ignore_patterns("__pycache__"))
+            baseline = nc.run_row(copy, stored["C01"], None)
+            result = nc.run_row(copy, stored["C01"], controls["C01"])
+            self.assertEqual(nc.classify(baseline, result), "rejected")
+            self.assertEqual(result["exit_codes"], [0, 0])
+            self.assertTrue(result["problems"])
+            self.assertTrue(all("missing marker" in problem for problem in result["problems"]), result)
+            target = copy / "pack_side" / "residual_dual_order.py"
+            target.write_bytes(nc.mutate(target.read_bytes(), "orbit_start"))
+            out = _cli(cwd=copy / "pack_side")
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertIn("closed=True preperiod=2 period=3", out.stdout)
+            p = _cli("--step-limit-independence", "--json", cwd=copy / "pack_side")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            first = json.loads(p.stdout)["examples"][0]
+            self.assertEqual((first["preperiod"], first["period"]), (2, 3))
+            self.assertEqual(first["predicted_closing_bound"], 7)
+
+
+class TestPredictedBoundVerifier(_CopyCase):
+    def test_lowered_bound_falsifies_and_is_rejected(self):
+        self.edit_target('        "predicted_closing_bound": bound,',
+                         '        "predicted_closing_bound": 0,')
+        p = _cli("--step-limit-independence", "--json", cwd=self.pack)
+        self.assertEqual(p.returncode, 1)
+        rec = json.loads(p.stdout)
+        self.assertFalse(rec["ok"])
+        self.assertTrue(all(row["prediction_status"] == "falsified" for row in rec["examples"]))
+        failed = self.failed()
+        self.assertTrue(any("predicted_closing_bound" in c["check"] for c in failed), failed)
+
+    def test_raised_printed_bound_rejected(self):
+        # A larger bound still satisfies the inequality, but is not the derived bound.
+        self.edit_target("        row.update(prediction)\n",
+                         "        row.update(prediction)\n        row[\"predicted_closing_bound\"] += 1\n")
+        failed = self.failed()
+        self.assertTrue(any("predicted_closing_bound" in c["check"] for c in failed), failed)
+
+    def test_rule_edit_changes_bound_and_is_rejected(self):
+        old = 'DeclaredRule("modular-add", modulus=5, operand=1)'
+        self.edit_target(old, 'DeclaredRule("modular-add", modulus=7, operand=1)')
+        p = _cli("--step-limit-independence", "--json", cwd=self.pack)
+        rec = json.loads(p.stdout)
+        self.assertEqual(rec["examples"][3]["predicted_closing_bound"], 7)
+        failed = self.failed()
+        self.assertTrue(any("declared_rule" in c["check"] for c in failed), failed)
+        self.assertTrue(any("predicted_closing_bound" in c["check"] for c in failed), failed)
+
+    def test_missing_prediction_rejected(self):
+        self.edit_target("        row.update(prediction)\n", "        pass\n")
+        failed = self.failed()
+        self.assertTrue(any("printed declaration" in c["check"] for c in failed), failed)
+
 
 
 if __name__ == "__main__":
