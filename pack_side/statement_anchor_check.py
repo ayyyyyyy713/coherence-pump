@@ -164,7 +164,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "18dfa6cdadef19dda3041d8a9d3f923e23eaefeb24662571801f0fea40abcc5e",
+        "7d3c803201c34dde55894d306179d9b69ac92440fcb9e3a188b0e82520d8ed05",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
@@ -210,14 +210,19 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C27", "pack_side/preregistered_checks_note.md",
-        "5c983bf304348ad167d1956f261f1458ef20428470e2df367d8d86fe3177c518",
-        ("executable audit rows", "19/19", "uncovered stages",
+        "010a9b9d8746e103bc46ea68a9875c57c98ab8bef66c0a88cb5904029bffe9d4",
+        ("executable audit rows", "20/20", "uncovered stages",
          "claim_command_execution", "git_history_ordering"),
     ),
     StatementAnchor(
         "C28", "pack_side/negative_control_record_note.md",
-        "9d9c4f2388fe9bc3fa21b7074fb78bdebeb5aec858c9bfbdb2e8667beb8bb5c8",
-        ('executable audit rows', '19/19', 'audit integrity is not theorem truth', 'uncovered stages', 'control_representativeness', 'mutation_coverage'),
+        "d4d89a17e2b41ef0b23e44d49e104e5a493d1f39171e2fc6d583d7ea2868da01",
+        ('executable audit rows', '20/20', 'audit integrity is not theorem truth', 'uncovered stages', 'control_representativeness', 'mutation_coverage'),
+    ),
+    StatementAnchor(
+        "C29", "pack_side/open_row_quotient_note.md",
+        "02d460c3584abbcf41a116fb5697236d416fe28eb2875414897d4b8db27b7f16",
+        ('56 open rows', '41 groups', 'grouping by prefix-only baseline charge, not formula equivalence', 'named residual', '100000'),
     ),
 )
 

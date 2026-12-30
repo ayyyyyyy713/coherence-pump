@@ -571,9 +571,9 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 19  stored rows: 19  matched rows: 19",
-              "recorded spec changes: 1  spec changes used: 0",
-              "goal fixed before run: 19/19",
+              "executable rows: 20  stored rows: 20  matched rows: 20",
+              "recorded spec changes: 3  spec changes used: 0",
+              "goal fixed before run: 20/20",
               "uncovered stages (7):",
               "verify: ok"
             ],
@@ -581,7 +581,7 @@
           }
         ]
       },
-      "expectation_sha256": "c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd",
+      "expectation_sha256": "cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -599,8 +599,8 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 19  negative controls: 19  rejected: 19  accepted: 0",
-              "unchanged baselines accepted: 19/19",
+              "executable rows: 20  negative controls: 20  rejected: 20  accepted: 0",
+              "unchanged baselines accepted: 20/20",
               "unfinished or baseline failed: 0",
               "source files unchanged: True",
               "audit integrity is not theorem truth",
@@ -611,7 +611,40 @@
           }
         ]
       },
-      "expectation_sha256": "7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58",
+      "expectation_sha256": "e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C29",
+      "expectation": {
+        "claim_id": "C29",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "open_row_quotient.py",
+              "--verify"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "rows: 97  closed: 41  held: 0  open: 56",
+              "declared bound: 100000",
+              "prefix charge classes: 3  rows in prefix charge classes: 18  singleton groups: 38  groups: 41",
+              "label: grouping by prefix-only baseline charge, not formula equivalence",
+              "named residual rows: 38",
+              "ov4 excess-charge suffix rows: 12  SAT: 0  UNSAT: 12",
+              "random3sat/4.26: 22  SAT: 10  UNSAT: 12",
+              "mod3-tseitin/unbalanced: 4  SAT: 0  UNSAT: 4",
+              "uncovered stages (5):",
+              "verify: ok"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "c7dd50239393a38664a337808e25e9309910ffa6120af17c98c8e7e50a90cf9c",
       "generator_independent": true,
       "goal_fixed_before_run": true
     }
@@ -622,6 +655,18 @@
       "new_expectation_sha256": "c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd",
       "note": "C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.",
       "previous_expectation_sha256": "4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0"
+    },
+    {
+      "claim_id": "C27",
+      "new_expectation_sha256": "cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac",
+      "note": "C29 open-row quotient added as the twentieth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd"
+    },
+    {
+      "claim_id": "C28",
+      "new_expectation_sha256": "e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11",
+      "note": "C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58"
     }
   ]
 }

@@ -132,6 +132,13 @@
       "description": "remove the negative control declared for C01",
       "mutation": "control_removed",
       "target": "pack_side/negative_control_record.json"
+    },
+    {
+      "claim_id": "C29",
+      "control_sha256": "d25415499d26dc0692167bbfaa4cfcd00709a415b33743d8212c0716ead84f9d",
+      "description": "change the fallback charge of an open prefix-attributed suffix row to 1",
+      "mutation": "ledger_charge_changed",
+      "target": "harness/136/ledger.csv"
     }
   ],
   "format": "pack-side.negative-control-record.v0",

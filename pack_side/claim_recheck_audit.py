@@ -105,6 +105,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C26": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C27": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C28": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C29": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -825,10 +826,10 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         "C27",
         "pack_side/preregistered_checks_note.md",
-        "Pre-registered checks of the executable audit rows: 19 executable rows "
+        "Pre-registered checks of the executable audit rows: 20 executable rows "
         "each have a stored expected exit code and markers with a digest of that "
-        "expectation; the live expectation matches the stored expectation on 19/19 "
-        "rows, 1 spec change is recorded, and each row records that the checked "
+        "expectation; the live expectation matches the stored expectation on 20/20 "
+        "rows, 3 spec changes are recorded, and each row records that the checked "
         "goal was fixed before the run; 7 uncovered stages are listed beside the verdict.",
         EXECUTABLE,
         (
@@ -836,9 +837,9 @@ CLAIMS: tuple[Claim, ...] = (
                 ("preregistered_checks.py", "--verify"),
                 0,
                 (
-                    "executable rows: 19  stored rows: 19  matched rows: 19",
-                    "recorded spec changes: 1  spec changes used: 0",
-                    "goal fixed before run: 19/19",
+                    "executable rows: 20  stored rows: 20  matched rows: 20",
+                    "recorded spec changes: 3  spec changes used: 0",
+                    "goal fixed before run: 20/20",
                     "uncovered stages (7):",
                     "verify: ok",
                 ),
@@ -853,9 +854,9 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         "C28",
         "pack_side/negative_control_record_note.md",
-        "Negative-control record for the executable audit rows: 19 executable rows "
-        "each have one negative control run in a temporary copy, 19/19 unchanged "
-        "baselines are accepted and 19/19 negative controls are rejected; audit "
+        "Negative-control record for the executable audit rows: 20 executable rows "
+        "each have one negative control run in a temporary copy, 20/20 unchanged "
+        "baselines are accepted and 20/20 negative controls are rejected; audit "
         "integrity is not theorem truth; 9 uncovered stages are listed beside the verdict.",
         EXECUTABLE,
         (
@@ -863,8 +864,8 @@ CLAIMS: tuple[Claim, ...] = (
                 ("negative_control_record.py", "--verify"),
                 0,
                 (
-                    "executable rows: 19  negative controls: 19  rejected: 19  accepted: 0",
-                    "unchanged baselines accepted: 19/19",
+                    "executable rows: 20  negative controls: 20  rejected: 20  accepted: 0",
+                    "unchanged baselines accepted: 20/20",
                     "unfinished or baseline failed: 0",
                     "source files unchanged: True",
                     "audit integrity is not theorem truth",
@@ -876,6 +877,38 @@ CLAIMS: tuple[Claim, ...] = (
         kill_condition=(
             "falsified if python3 negative_control_record.py --verify: exit code "
             "is not 0, the command cannot run, stdout lacks any of the 7 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
+    Claim(
+        "C29",
+        "pack_side/open_row_quotient_note.md",
+        "Open-row quotient by prefix-only baseline charge: 56 open rows form 41 groups, "
+        "3 prefix charge classes covering 18 rows and 38 singleton rows; this is "
+        "grouping by prefix-only baseline charge, not formula equivalence; every row in the "
+        "partition stays open; 5 uncovered stages are listed beside the verdict.",
+        EXECUTABLE,
+        (
+            Step(
+                ("open_row_quotient.py", "--verify"),
+                0,
+                (
+                    'rows: 97  closed: 41  held: 0  open: 56',
+                    'declared bound: 100000',
+                    'prefix charge classes: 3  rows in prefix charge classes: 18  singleton groups: 38  groups: 41',
+                    'label: grouping by prefix-only baseline charge, not formula equivalence',
+                    'named residual rows: 38',
+                    'ov4 excess-charge suffix rows: 12  SAT: 0  UNSAT: 12',
+                    'random3sat/4.26: 22  SAT: 10  UNSAT: 12',
+                    'mod3-tseitin/unbalanced: 4  SAT: 0  UNSAT: 4',
+                    'uncovered stages (5):',
+                    'verify: ok',
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 open_row_quotient.py --verify: exit code "
+            "is not 0, the command cannot run, stdout lacks any of the 10 expected "
             "marker(s); otherwise not-yet-falsified"
         ),
     ),
@@ -1081,6 +1114,7 @@ SEPARATE_PACK_CLAIMS = {
     "C26": "operand-order",
     "C27": "preregistered",
     "C28": "negative-control",
+    "C29": "open-row-quotient",
 }
 
 

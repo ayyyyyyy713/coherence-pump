@@ -40,7 +40,7 @@ class TestTableParity(unittest.TestCase):
         self.assertEqual(len(reg), len(set(reg)))
         self.assertEqual(len(tab), len(set(tab)))
         self.assertEqual(sorted(reg), sorted(tab))
-        self.assertEqual(len(reg), 28)
+        self.assertEqual(len(reg), 29)
 
     def test_rows_match_registry(self):
         by_id = {r[0]: r for r in _table_rows()}
@@ -97,14 +97,14 @@ class TestLiveRun(unittest.TestCase):
         self.assertTrue(r["ok"])
         self.assertEqual(r["format"], cra.FORMAT)
         self.assertEqual(r["summary"], {
-            "claims": 28, "executable_recheck": 19, "passed": 19, "failed": 0,
+            "claims": 29, "executable_recheck": 20, "passed": 20, "failed": 0,
             "commentary_only": 9, "skipped_unverified": 9,
-            "human_reviewed_yes": 0, "human_reviewed_no": 28,
-            "not_yet_falsified": 19, "falsified": 0, "kill_not_checked": 9,
-            "statement_anchored": 28, "statement_drift": 0,
-            "checked_by": {"self-replay": 0, "separate-verifier": 19, "none": 9},
-            "reaches": {"claim-output": 17, "source-note": 2, "repo-note-only": 9},
-            "executable_non_empty": 19, "executable_empty": 0})
+            "human_reviewed_yes": 0, "human_reviewed_no": 29,
+            "not_yet_falsified": 20, "falsified": 0, "kill_not_checked": 9,
+            "statement_anchored": 29, "statement_drift": 0,
+            "checked_by": {"self-replay": 0, "separate-verifier": 20, "none": 9},
+            "reaches": {"claim-output": 18, "source-note": 2, "repo-note-only": 9},
+            "executable_non_empty": 20, "executable_empty": 0})
         self.assertEqual(r["audit_sha256"], cra.audit_digest(r))
 
     def test_repeat_runs_byte_identical(self):
@@ -284,7 +284,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
         self.assertEqual(diffs, ["C01"])
         rec = cra.audit(changed)
         self.assertEqual(rec["summary"]["human_reviewed_yes"], 1)
-        self.assertEqual(rec["summary"]["human_reviewed_no"], 27)
+        self.assertEqual(rec["summary"]["human_reviewed_no"], 28)
         row = next(r for r in rec["claims"] if r["claim_id"] == "C01")
         self.assertEqual(row["human_reviewed"], "yes")
 
@@ -295,7 +295,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
 
     def test_record_human_reviewed_values_and_counts(self):
         r = self.record
-        self.assertEqual(len(r["claims"]), 28)
+        self.assertEqual(len(r["claims"]), 29)
         for row in r["claims"]:
             self.assertIn(row["human_reviewed"], ("yes", "no"))
         self.assertEqual(
@@ -306,7 +306,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
             r["summary"]["human_reviewed_no"],
             sum(row["human_reviewed"] == "no" for row in r["claims"]),
         )
-        self.assertEqual(r["summary"]["human_reviewed_yes"] + r["summary"]["human_reviewed_no"], 28)
+        self.assertEqual(r["summary"]["human_reviewed_yes"] + r["summary"]["human_reviewed_no"], 29)
         self.assertEqual(r["summary"]["human_reviewed_yes"], 0)
 
     def test_trusted_base_and_known_holes_present(self):
@@ -345,7 +345,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(cra.main([]), 0)
         text = out.getvalue()
-        self.assertIn("human-reviewed: yes 0  no 28", text)
+        self.assertIn("human-reviewed: yes 0  no 29", text)
         self.assertIn("trusted base:", text)
         self.assertIn("known holes:", text)
         self.assertIn("human-reviewed=no", text)
@@ -447,7 +447,7 @@ class TestKillConditions(unittest.TestCase):
 
     def test_every_row_has_non_empty_kill_condition_matching_registry(self):
         by_id = {r[0]: r for r in _table_rows()}
-        self.assertEqual(len(by_id), 28)
+        self.assertEqual(len(by_id), 29)
         for c in cra.CLAIMS:
             self.assertIsInstance(c.kill_condition, str, c.claim_id)
             self.assertTrue(c.kill_condition.strip(), c.claim_id)
@@ -480,18 +480,18 @@ class TestKillConditions(unittest.TestCase):
             self.assertEqual(cra.main(["--json"]), 0)
         rec = json.loads(out.getvalue())
         by_id = {c.claim_id: c for c in cra.CLAIMS}
-        self.assertEqual(len(rec["claims"]), 28)
+        self.assertEqual(len(rec["claims"]), 29)
         for row in rec["claims"]:
             self.assertEqual(row["kill_condition"], by_id[row["claim_id"]].kill_condition)
             if row["kind"] == cra.COMMENTARY:
                 self.assertEqual(row["kill_status"], "not-checked")
             else:
                 self.assertEqual(row["kill_status"], "not-yet-falsified")
-        self.assertEqual(rec["summary"]["not_yet_falsified"], 19)
+        self.assertEqual(rec["summary"]["not_yet_falsified"], 20)
         self.assertEqual(rec["summary"]["falsified"], 0)
         self.assertEqual(rec["summary"]["kill_not_checked"], 9)
         self.assertEqual(rec["summary"]["human_reviewed_yes"], 0)
-        self.assertEqual(rec["summary"]["human_reviewed_no"], 28)
+        self.assertEqual(rec["summary"]["human_reviewed_no"], 29)
 
     def test_failed_row_is_falsified(self):
         step = dataclasses.replace(_claim("C01").steps[0], exit_code=3)
@@ -499,7 +499,7 @@ class TestKillConditions(unittest.TestCase):
         row = next(r for r in rec["claims"] if r["claim_id"] == "C01")
         self.assertEqual(row["kill_status"], "falsified")
         self.assertEqual(rec["summary"]["falsified"], 1)
-        self.assertEqual(rec["summary"]["not_yet_falsified"], 18)
+        self.assertEqual(rec["summary"]["not_yet_falsified"], 19)
 
     def test_audit_sha256_changes_if_kill_condition_changes(self):
         base = cra.audit()["audit_sha256"]
@@ -515,7 +515,7 @@ class TestKillConditions(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(cra.main([]), 0)
         text = out.getvalue()
-        self.assertIn("kill-condition status: not-yet-falsified 19  falsified 0  not-checked 9", text)
+        self.assertIn("kill-condition status: not-yet-falsified 20  falsified 0  not-checked 9", text)
         self.assertIn("kill=not-yet-falsified", text)
         self.assertIn("kill=not-checked", text)
 

@@ -31,6 +31,8 @@ with the anchors the claim-to-recheck audit states:
 * (i) the pre-registered expectations of the executable audit rows;
 * (j) the negative-control record: one broken input per executable audit row,
   replayed in a temporary copy, with every control rejected;
+* (k) the open-row quotient: the 56 open rows partitioned by prefix-only baseline charge,
+*   with a changed-charge input run on a temporary copy and rejected;
 * (c) the non-split specialization outputs of residual_dual_specialize.py on
   the 136 ledger and on the six recorded receipts, with and without a dynamic
   field, and the split-record digests, re-evaluated from the hashed rule-set
@@ -2282,10 +2284,10 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
         ch.fail("C27", "inputs readable", str(exc))
         return ch
     ch.expect("C27", "stored format", stored.get("format"), PR_FORMAT)
-    ch.expect("C27", "recomputed executable rows", len(live), 19)
+    ch.expect("C27", "recomputed executable rows", len(live), 20)
     rows = stored.get("rows") if isinstance(stored.get("rows"), list) else []
-    ch.expect("C27", "stored rows", len(rows), 19)
-    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}])
+    ch.expect("C27", "stored rows", len(rows), 20)
+    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}, {'claim_id': 'C27', 'previous_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'new_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.'}, {'claim_id': 'C28', 'previous_expectation_sha256': '7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58', 'new_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.'}])
     stored_by = {}
     digest_ok = True
     fixed_ok = True
@@ -2319,11 +2321,11 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
         printed = {}
     ch.expect("C27", "printed format", printed.get("format"), PR_FORMAT)
     ch.expect("C27", "printed ok", printed.get("ok"), True)
-    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 19)
-    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 19)
-    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 19)
-    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 1)
-    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 19)
+    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 20)
+    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 20)
+    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 20)
+    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 3)
+    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 20)
     printed_rows = printed.get("rows") if isinstance(printed.get("rows"), list) else []
     printed_digests = {r.get("claim_id"): r.get("expectation_sha256") for r in printed_rows if isinstance(r, dict)}
     recomputed_digests = {e["claim_id"]: _pr_digest(e) for e in live}
@@ -2335,9 +2337,9 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
     code, text = run_target(["preregistered_checks.py", "--verify"], pack_side)
     ch.expect("C27", "preregistered_checks.py --verify exit code", code, 0)
     ch.expect("C27", "text report states matched rows",
-              "executable rows: 19  stored rows: 19  matched rows: 19" in text, True)
+              "executable rows: 20  stored rows: 20  matched rows: 20" in text, True)
     ch.expect("C27", "text report states goal fixed before run",
-              "goal fixed before run: 19/19" in text, True)
+              "goal fixed before run: 20/20" in text, True)
     ch.expect("C27", "text report states verify ok", "verify: ok" in text, True)
     ch.expect("C27", "text report lists every uncovered stage",
               all(name in text for name in PR_UNCOVERED), True)
@@ -2368,6 +2370,7 @@ NC_EXPECTED = {
     "C26": "ledger_charge_changed",
     "C27": "preregistered_digest",
     "C28": "control_removed",
+    "C29": "ledger_charge_changed",
 }
 NC_UNCOVERED = [
     "control_representativeness",
@@ -2652,7 +2655,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
               [printed.get(k) for k in ("executable_rows", "control_rows", "baseline_accepted_rows",
                                         "rejected_controls", "accepted_controls",
                                         "unfinished_or_baseline_failed", "commentary_only_rows")],
-              [19, 19, 19, 19, 0, 0, 9])
+              [20, 20, 20, 20, 0, 0, 9])
     projected = []
     for r in printed.get("rows", []):
         c = r.get("negative_control", {})
@@ -2670,7 +2673,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
     ch.expect("C28", "printed negative controls equal independent replay", projected, mine)
     ch.expect("C28", "printed rows record rejection",
               all(r.get("rejected") is True and bool(r.get("rejection_reasons"))
-                  for r in printed.get("rows", [])) and len(printed.get("rows", [])) == 19, True)
+                  for r in printed.get("rows", [])) and len(printed.get("rows", [])) == 20, True)
     ch.expect("C28", "printed expectation digests",
               {r.get("claim_id"): r.get("expectation_sha256") for r in printed.get("rows", [])},
               live_digests)
@@ -2691,7 +2694,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
     code, text = run_target(["negative_control_record.py", "--verify"], pack_side)
     ch.expect("C28", "negative_control_record.py --verify exit code", code, 0)
     ch.expect("C28", "text report states rejected controls",
-              "executable rows: 19  negative controls: 19  rejected: 19  accepted: 0" in text, True)
+              "executable rows: 20  negative controls: 20  rejected: 20  accepted: 0" in text, True)
     ch.expect("C28", "text report states audit integrity is not theorem truth",
               "audit integrity is not theorem truth" in text, True)
     ch.expect("C28", "text report states verify ok", "verify: ok" in text, True)
@@ -2699,6 +2702,209 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
               all(name in text for name in NC_UNCOVERED), True)
     ch.expect("C28", "source files unchanged after negative controls",
               _nc_source_snapshot(pack_side), before)
+    return ch
+
+
+# ---------------------------------------------------------------------------
+# (k) Open-row quotient by prefix-only baseline charge
+# ---------------------------------------------------------------------------
+
+
+def recompute_open_row_quotient(ledger: Path = LEDGER) -> dict[str, Any]:
+    rows = read_ledger(ledger)
+    res = evaluate(ledger_inputs(rows), LEDGER_SPEC, ())
+    by_id = {r["instance"]: r for r in rows}
+    opened = sorted(e["key"] for e in res["residual"] if e["state"] == "open")
+    base = {name[len("prefix-only-"):]: charge
+            for name, _clauses, _oracle, _solver, charge in PREFIX_BASELINES_RECORDED}
+    class_names = ("n20-ov0", "n30-ov0", "n40-ov0")
+    classes: dict[str, list[dict[str, Any]]] = {g: [] for g in class_names}
+    singles: list[dict[str, Any]] = []
+    kinds = {
+        "suffix/flip-literal": "flip",
+        "suffix/drop-clause": "drop",
+        "suffix/rename-to-fresh": "rename",
+    }
+    for key in opened:
+        r = by_id[key]
+        family = r["family"]
+        category = family
+        extra: dict[str, Any] = {}
+        if family in kinds:
+            m = re.fullmatch(r"suffix-(flip|drop|rename)-(n\d+-ov\d)-(\d+)", key)
+            if m is None or m.group(1) != kinds[family] or m.group(2) not in base:
+                raise PackVerifyError("unexpected suffix instance " + key)
+            g = m.group(2)
+            delta = r["fallback_charge"] - base[g]
+            if delta == 0 and g in classes:
+                classes[g].append(r)
+                continue
+            if delta <= 0 or g not in ("n30-ov4", "n40-ov4"):
+                raise PackVerifyError("unexpected open suffix row " + key)
+            category = "ov4_excess_charge_suffix"
+            extra = {"prefix_group": g, "prefix_baseline_charge": base[g],
+                     "excess_charge": delta}
+        elif family not in ("random3sat/4.26", "mod3-tseitin/unbalanced"):
+            raise PackVerifyError("unexpected open row " + key)
+        singles.append({
+            "group_id": "singleton:" + key,
+            "kind": "singleton",
+            "category": category,
+            "recorded_charge": r["fallback_charge"],
+            "members": [key],
+            "family": family,
+            "oracle": r["oracle"],
+            "state": "open",
+            **extra,
+        })
+
+    groups: list[dict[str, Any]] = []
+    for g in class_names:
+        members = classes[g]
+        oracle: dict[str, int] = {}
+        for r in members:
+            oracle[r["oracle"]] = oracle.get(r["oracle"], 0) + 1
+        groups.append({
+            "group_id": "prefix-only-" + g,
+            "kind": "prefix_charge_class",
+            "recorded_charge": base[g],
+            "members": [r["instance"] for r in members],
+            "charge_sum": sum(r["fallback_charge"] for r in members),
+            "oracle": dict(sorted(oracle.items())),
+            "state": "open",
+        })
+    groups.extend(singles)
+    parts = []
+    for category, name in (
+        ("ov4_excess_charge_suffix", "ov4 excess-charge suffix rows"),
+        ("random3sat/4.26", "random3sat/4.26"),
+        ("mod3-tseitin/unbalanced", "mod3-tseitin/unbalanced"),
+    ):
+        sel = [by_id[s["members"][0]] for s in singles if s["category"] == category]
+        parts.append({
+            "category": category,
+            "name": name,
+            "rows": len(sel),
+            "oracle": {v: sum(1 for r in sel if r["oracle"] == v) for v in ("SAT", "UNSAT")},
+            "charge_sum": sum(r["fallback_charge"] for r in sel),
+            "members": [r["instance"] for r in sel],
+        })
+    counts = {
+        "rows": len(rows),
+        "closed": res["n_closed"],
+        "held": res["n_held"],
+        "open": res["n_open"],
+        "prefix_classes": len(class_names),
+        "prefix_class_rows": sum(len(v) for v in classes.values()),
+        "singleton_groups": len(singles),
+        "groups": len(groups),
+    }
+    named = {"rows": len(singles), "parts": parts}
+    return {
+        "format": "pack-side.open-row-quotient.v0",
+        "format_note": "format label only, not a schema; schema remains mbcad.receipt.v0",
+        "label": "grouping by prefix-only baseline charge, not formula equivalence",
+        "formula_equivalence_claimed": False,
+        "declared_bound": 100000,
+        "rules_sha256": res["rules_sha256"],
+        "residual_input_sha256": sha_obj([
+            {k: r[k] for k in LEDGER_HEADER if k != "solver_ms"}
+            for r in sorted(rows, key=lambda r: r["instance"])
+        ]),
+        "counts": counts,
+        "open_charge_sum": sum(by_id[k]["fallback_charge"] for k in opened),
+        "groups": groups,
+        "named_residual": named,
+        "all_partition_rows_open": True,
+        "verdict": (
+            "open rows partitioned by prefix-only baseline charge; this is grouping by prefix-only baseline charge, "
+            "not formula equivalence; every row in the partition stays open; closed is never certified"
+        ),
+        "uncovered_stages": [
+            {"stage": "formula_equivalence",
+             "why": "equal recorded charges do not show that two formulas are equivalent"},
+            {"stage": "prefix_baseline_measurement",
+             "why": "the prefix-only baseline charges are taken as recorded; no solver is rerun"},
+            {"stage": "residual_structure",
+             "why": "the remaining 38 open rows are named residual singletons and are not further grouped"},
+            {"stage": "other_bounds",
+             "why": "the partition is computed only for the declared bound 100000"},
+            {"stage": "report_rendering",
+             "why": "the text and JSON rendering of this record is not compared by this script"},
+        ],
+        "partition_sha256": sha_obj({"groups": groups, "named_residual": named, "counts": counts}),
+    }
+
+
+def check_open_row_quotient(pack_side: Path = HERE, ledger: Path = LEDGER) -> Checks:
+    import io
+    import tempfile
+
+    ch = Checks("open-row-quotient")
+    try:
+        mine = recompute_open_row_quotient(ledger)
+        before = ledger.read_bytes()
+    except (PackVerifyError, OSError, ValueError, KeyError) as exc:
+        ch.fail("C29", "ledger readable and quotient recomputable", str(exc))
+        return ch
+
+    ch.expect("C29", "recomputed counts", mine["counts"], {
+        "rows": 97, "closed": 41, "held": 0, "open": 56, "prefix_classes": 3,
+        "prefix_class_rows": 18, "singleton_groups": 38, "groups": 41})
+    assigned = [m for g in mine["groups"] for m in g["members"]]
+    ch.expect("C29", "every open row in exactly one group",
+              (len(assigned), len(set(assigned))), (56, 56))
+
+    extra = [] if ledger == pack_side.parent / "harness" / "136" / "ledger.csv" else [
+        "--ledger", str(ledger)]
+    code, out = run_target(["open_row_quotient.py", *extra, "--json", "--verify"], pack_side)
+    ch.expect("C29", "open_row_quotient.py --json --verify exit code", code, 0)
+    try:
+        printed = json.loads(out)
+    except ValueError:
+        ch.fail("C29", "printed record is JSON", "not valid JSON")
+        return ch
+    if not isinstance(printed, dict):
+        ch.fail("C29", "printed record shape", "unexpected shape")
+        return ch
+    ch.expect("C29", "printed record fields", sorted(printed), sorted(mine))
+    for key in mine:
+        ch.expect("C29", "printed " + key + " equals recomputed", printed.get(key), mine[key])
+
+    code, text = run_target(["open_row_quotient.py", *extra, "--verify"], pack_side)
+    ch.expect("C29", "open_row_quotient.py --verify exit code", code, 0)
+    for marker in (
+        "rows: 97  closed: 41  held: 0  open: 56",
+        "prefix charge classes: 3  rows in prefix charge classes: 18  singleton groups: 38  groups: 41",
+        "label: grouping by prefix-only baseline charge, not formula equivalence",
+        "named residual rows: 38",
+        "  ov4 excess-charge suffix rows: 12  SAT: 0  UNSAT: 12",
+        "  random3sat/4.26: 22  SAT: 10  UNSAT: 12",
+        "  mod3-tseitin/unbalanced: 4  SAT: 0  UNSAT: 4",
+        "uncovered stages (5):",
+        "verify: ok",
+    ):
+        ch.expect("C29", "text report states " + marker.strip(), marker in text, True)
+
+    # A changed charge in a temporary copy must be rejected.
+    rows = read_ledger(ledger)
+    changed = False
+    for r in rows:
+        if r["instance"] == "suffix-flip-n20-ov0-0":
+            r["fallback_charge"] = r["fallback_charge"] + 1
+            changed = True
+    ch.expect("C29", "negative-control input changed", changed, True)
+    stream = io.StringIO(newline="")
+    writer = csv.DictWriter(stream, fieldnames=list(LEDGER_HEADER), lineterminator="\r\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    with tempfile.TemporaryDirectory(prefix="verify-open-row-quotient-") as tmp:
+        broken = Path(tmp) / "ledger.csv"
+        broken.write_text(stream.getvalue(), encoding="utf-8", newline="")
+        code, rejected_out = run_target(
+            ["open_row_quotient.py", "--ledger", str(broken), "--json", "--verify"], pack_side)
+    ch.expect("C29", "negative control rejected", (code, rejected_out), (1, ""))
+    ch.expect("C29", "ledger unchanged", ledger.read_bytes() == before, True)
     return ch
 
 
@@ -2732,6 +2938,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_preregistered(pack_side))
     if "negative-control" in sections:
         results.append(check_negative_control(pack_side))
+    if "open-row-quotient" in sections:
+        results.append(check_open_row_quotient(pack_side, ledger))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -2808,7 +3016,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="pre-registered checks of preregistered_checks.py")
     g.add_argument("--negative-control", action="store_true",
                    help="negative-control record of negative_control_record.py")
-    g.add_argument("--all", action="store_true", help="all ten (default)")
+    g.add_argument("--open-row-quotient", action="store_true",
+                   help="open-row quotient of open_row_quotient.py")
+    g.add_argument("--all", action="store_true", help="all eleven (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -2831,9 +3041,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["preregistered"]
     elif args.negative_control:
         sections = ["negative-control"]
+    elif args.open_row_quotient:
+        sections = ["open-row-quotient"]
     else:
         sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline", "second-pass",
-                    "recorded-receipt-residual", "operand-order", "preregistered", "negative-control"]
+                    "recorded-receipt-residual", "operand-order", "preregistered", "negative-control", "open-row-quotient"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)
