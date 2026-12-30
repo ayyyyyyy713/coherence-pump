@@ -76,7 +76,7 @@ class TestLedgerShape(unittest.TestCase):
             self.assertRegex(i, r"^N\d\d$")
         self.assertEqual(ids, ["N%02d" % n for n in range(1, len(ids) + 1)])
         self.assertGreaterEqual(len(ids), 5)
-        self.assertLessEqual(len(ids), 8)
+        self.assertLessEqual(len(ids), 9)
 
     def test_outcomes_and_human_reviewed(self):
         for row in _rows():
@@ -162,6 +162,16 @@ class TestWitnessesReproduce(unittest.TestCase):
             if row["kind"] == "commentary-only":
                 self.assertEqual(row["status"], "skipped-unverified")
         self.assertEqual(self.by_id["N08"][2], "unverified-commentary-only")
+
+    def test_N09_detector_silence_on_open_rows(self):
+        p = _run(["mod3_tseitin_gf3.py", "--n09", "--verify"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        marker = ("N09 detector silence: 280/280 cells on 56 open rows; "
+                  "ledger rules reading det_pair or det_affine: 0/7")
+        self.assertIn(marker, p.stdout)
+        row = self.by_id["N09"]
+        self.assertEqual(row[2], "did not hold")
+        self.assertIn(marker, row[4])
 
     def test_witnesses_write_nothing_in_repo(self):
         before = sorted(p.name for p in HERE.iterdir())

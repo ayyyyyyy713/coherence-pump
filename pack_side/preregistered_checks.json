@@ -571,9 +571,9 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 20  stored rows: 20  matched rows: 20",
-              "recorded spec changes: 3  spec changes used: 0",
-              "goal fixed before run: 20/20",
+              "executable rows: 21  stored rows: 21  matched rows: 21",
+              "recorded spec changes: 5  spec changes used: 0",
+              "goal fixed before run: 21/21",
               "uncovered stages (7):",
               "verify: ok"
             ],
@@ -581,7 +581,7 @@
           }
         ]
       },
-      "expectation_sha256": "cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac",
+      "expectation_sha256": "a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -599,8 +599,8 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 20  negative controls: 20  rejected: 20  accepted: 0",
-              "unchanged baselines accepted: 20/20",
+              "executable rows: 21  negative controls: 21  rejected: 21  accepted: 0",
+              "unchanged baselines accepted: 21/21",
               "unfinished or baseline failed: 0",
               "source files unchanged: True",
               "audit integrity is not theorem truth",
@@ -611,7 +611,7 @@
           }
         ]
       },
-      "expectation_sha256": "e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11",
+      "expectation_sha256": "b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -647,6 +647,39 @@
       "expectation_sha256": "c7dd50239393a38664a337808e25e9309910ffa6120af17c98c8e7e50a90cf9c",
       "generator_independent": true,
       "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C30",
+      "expectation": {
+        "claim_id": "C30",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "mod3_tseitin_gf3.py",
+              "--verify"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "rows: 97  closed: 41  held: 0  open: 56",
+              "declared bound: 100000",
+              "decoded mod3-tseitin CNFs: 24",
+              "unbalanced: 12  side sums mod 3: (1,0)",
+              "balanced: 12  side sums mod 3: (0,0)",
+              "open rows with immediate GF(3) imbalance obstruction: 4",
+              "upstream det_affine (pinned ca37916): parity over GF(2) only; det_affine silent: 24/24",
+              "N09 detector silence: 280/280 cells on 56 open rows; ledger rules reading det_pair or det_affine: 0/7",
+              "uncovered stages (5):",
+              "verify: ok"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "d22d89b044b55337a23b4843ec2b88ad0d5e094824c4608b3efa0ca9fcc2369c",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
     }
   ],
   "spec_changes": [
@@ -667,6 +700,18 @@
       "new_expectation_sha256": "e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11",
       "note": "C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.",
       "previous_expectation_sha256": "7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58"
+    },
+    {
+      "claim_id": "C27",
+      "new_expectation_sha256": "a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d",
+      "note": "C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac"
+    },
+    {
+      "claim_id": "C28",
+      "new_expectation_sha256": "b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065",
+      "note": "C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11"
     }
   ]
 }

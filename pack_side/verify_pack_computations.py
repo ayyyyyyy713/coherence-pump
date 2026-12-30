@@ -38,6 +38,9 @@ with the anchors the claim-to-recheck audit states:
   field, and the split-record digests, re-evaluated from the hashed rule-set
   specs and the recorded inputs.
 
+* (l) the mod3-Tseitin GF(3) check: the 24 stored mod3-tseitin CNFs decoded
+  into vertex-side sums modulo 3, with N09 detector silence on the open rows.
+
 Isolation
 ---------
 This module imports nothing from residual_dual_order.py, residual_ledger.py,
@@ -2284,10 +2287,10 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
         ch.fail("C27", "inputs readable", str(exc))
         return ch
     ch.expect("C27", "stored format", stored.get("format"), PR_FORMAT)
-    ch.expect("C27", "recomputed executable rows", len(live), 20)
+    ch.expect("C27", "recomputed executable rows", len(live), 21)
     rows = stored.get("rows") if isinstance(stored.get("rows"), list) else []
-    ch.expect("C27", "stored rows", len(rows), 20)
-    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}, {'claim_id': 'C27', 'previous_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'new_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.'}, {'claim_id': 'C28', 'previous_expectation_sha256': '7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58', 'new_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.'}])
+    ch.expect("C27", "stored rows", len(rows), 21)
+    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}, {'claim_id': 'C27', 'new_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd'}, {'claim_id': 'C28', 'new_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58'}, {'claim_id': 'C27', 'previous_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'new_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.'}, {'claim_id': 'C28', 'previous_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'new_expectation_sha256': 'b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.'}])
     stored_by = {}
     digest_ok = True
     fixed_ok = True
@@ -2321,11 +2324,11 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
         printed = {}
     ch.expect("C27", "printed format", printed.get("format"), PR_FORMAT)
     ch.expect("C27", "printed ok", printed.get("ok"), True)
-    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 20)
-    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 20)
-    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 20)
-    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 3)
-    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 20)
+    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 21)
+    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 21)
+    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 21)
+    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 5)
+    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 21)
     printed_rows = printed.get("rows") if isinstance(printed.get("rows"), list) else []
     printed_digests = {r.get("claim_id"): r.get("expectation_sha256") for r in printed_rows if isinstance(r, dict)}
     recomputed_digests = {e["claim_id"]: _pr_digest(e) for e in live}
@@ -2337,9 +2340,9 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
     code, text = run_target(["preregistered_checks.py", "--verify"], pack_side)
     ch.expect("C27", "preregistered_checks.py --verify exit code", code, 0)
     ch.expect("C27", "text report states matched rows",
-              "executable rows: 20  stored rows: 20  matched rows: 20" in text, True)
+              "executable rows: 21  stored rows: 21  matched rows: 21" in text, True)
     ch.expect("C27", "text report states goal fixed before run",
-              "goal fixed before run: 20/20" in text, True)
+              "goal fixed before run: 21/21" in text, True)
     ch.expect("C27", "text report states verify ok", "verify: ok" in text, True)
     ch.expect("C27", "text report lists every uncovered stage",
               all(name in text for name in PR_UNCOVERED), True)
@@ -2371,6 +2374,7 @@ NC_EXPECTED = {
     "C27": "preregistered_digest",
     "C28": "control_removed",
     "C29": "ledger_charge_changed",
+    "C30": "mod3_cnf_balanced",
 }
 NC_UNCOVERED = [
     "control_representativeness",
@@ -2386,6 +2390,8 @@ NC_UNCOVERED = [
 
 
 def _nc_target(mutation: str) -> str:
+    if mutation == "mod3_cnf_balanced":
+        return "harness/136/instances/tseitin3-N8-s2-unbalanced.cnf"
     if mutation == "orbit_start":
         return "pack_side/residual_dual_order.py"
     if mutation.startswith("ledger_"):
@@ -2402,6 +2408,18 @@ def _nc_target(mutation: str) -> str:
 
 
 def _nc_break(data: bytes, mutation: str) -> bytes:
+    if mutation == "mod3_cnf_balanced":
+        text = data.decode("utf-8")
+        lines = text.splitlines(keepends=True)
+        if len(lines) < 5:
+            raise ValueError("mod3 CNF control input is truncated")
+        a, b, d = [int(x) for x in lines[1].split()[:-1]]
+        old = [l.strip() for l in lines[1:5]]
+        if old != ["1 2 3 0", "-1 -2 0", "-1 -3 0", "-2 -3 0"]:
+            raise ValueError("mod3 CNF control block differs")
+        lines[1:5] = ["%d %d 0\n" % pair for pair in
+                      ((-a, b), (-b, a), (-b, d), (-d, b))]
+        return "".join(lines).encode("utf-8")
     import io
     text = data.decode("utf-8")
     if mutation.startswith("ledger_"):
@@ -2576,6 +2594,9 @@ def recompute_negative_controls(pack_side: Path) -> list[dict[str, Any]]:
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
         (copy / "harness" / "136").mkdir(parents=True)
         shutil.copy2(repo / "harness" / "136" / "ledger.csv", copy / "harness" / "136" / "ledger.csv")
+        (copy / "harness" / "136" / "instances").mkdir()
+        for p in sorted((repo / "harness" / "136" / "instances").glob("tseitin3-*.cnf")):
+            shutil.copy2(p, copy / "harness" / "136" / "instances" / p.name)
         from concurrent.futures import ThreadPoolExecutor
         workers = min(4, max(1, os.cpu_count() or 1), max(1, len(expectations)))
         ids = sorted(expectations)
@@ -2596,6 +2617,7 @@ def recompute_negative_controls(pack_side: Path) -> list[dict[str, Any]]:
 def _nc_source_snapshot(pack_side: Path) -> dict[str, str]:
     repo = pack_side.parent
     paths = [repo / "harness" / "136" / "ledger.csv"]
+    paths.extend(sorted((repo / "harness" / "136" / "instances").glob("tseitin3-*.cnf")))
     for p in pack_side.rglob("*"):
         if p.is_file() and "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo"):
             paths.append(p)
@@ -2655,7 +2677,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
               [printed.get(k) for k in ("executable_rows", "control_rows", "baseline_accepted_rows",
                                         "rejected_controls", "accepted_controls",
                                         "unfinished_or_baseline_failed", "commentary_only_rows")],
-              [20, 20, 20, 20, 0, 0, 9])
+              [21, 21, 21, 21, 0, 0, 9])
     projected = []
     for r in printed.get("rows", []):
         c = r.get("negative_control", {})
@@ -2673,7 +2695,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
     ch.expect("C28", "printed negative controls equal independent replay", projected, mine)
     ch.expect("C28", "printed rows record rejection",
               all(r.get("rejected") is True and bool(r.get("rejection_reasons"))
-                  for r in printed.get("rows", [])) and len(printed.get("rows", [])) == 20, True)
+                  for r in printed.get("rows", [])) and len(printed.get("rows", [])) == 21, True)
     ch.expect("C28", "printed expectation digests",
               {r.get("claim_id"): r.get("expectation_sha256") for r in printed.get("rows", [])},
               live_digests)
@@ -2694,7 +2716,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
     code, text = run_target(["negative_control_record.py", "--verify"], pack_side)
     ch.expect("C28", "negative_control_record.py --verify exit code", code, 0)
     ch.expect("C28", "text report states rejected controls",
-              "executable rows: 20  negative controls: 20  rejected: 20  accepted: 0" in text, True)
+              "executable rows: 21  negative controls: 21  rejected: 21  accepted: 0" in text, True)
     ch.expect("C28", "text report states audit integrity is not theorem truth",
               "audit integrity is not theorem truth" in text, True)
     ch.expect("C28", "text report states verify ok", "verify: ok" in text, True)
@@ -2909,6 +2931,256 @@ def check_open_row_quotient(pack_side: Path = HERE, ledger: Path = LEDGER) -> Ch
 
 
 # ---------------------------------------------------------------------------
+# (l) Mod3-Tseitin GF(3) check and N09
+# ---------------------------------------------------------------------------
+
+
+def _gf3_template(vs: list[int], charge: int) -> list[list[int]]:
+    a, b, d = vs
+    if charge == 0:
+        return [[-a, b], [-b, a], [-b, d], [-d, b]]
+    if charge == 1:
+        return [[a, b, d], [-a, -b], [-a, -d], [-b, -d]]
+    return [[-a, -b, -d], [a, b], [a, d], [b, d]]
+
+
+def _gf3_saturates(block: list[list[int]], vs: list[int], charge: int) -> bool:
+    # Compare truth sets: the block must equal the canonical constraint on every assignment.
+    canonical_block = _gf3_template(vs, charge)
+    for mask in range(8):
+        value = {vs[j]: bool(mask & (1 << j)) for j in range(3)}
+        actual = all(any(value[abs(l)] == (l > 0) for l in c) for c in block)
+        wanted = all(any(value[abs(l)] == (l > 0) for l in c) for c in canonical_block)
+        if actual != wanted:
+            return False
+    return True
+
+
+def recompute_mod3_tseitin_gf3(root: Path = REPO) -> dict[str, Any]:
+    ledger = root / "harness" / "136" / "ledger.csv"
+    rows = read_ledger(ledger)
+    res = evaluate(ledger_inputs(rows), LEDGER_SPEC, ())
+    states = {e["key"]: e["state"] for e in res["residual"]}
+    opened = sorted(e["key"] for e in res["residual"] if e["state"] == "open")
+    names = sorted("tseitin3-N%d-s%d-%s" % (n, s, m)
+                   for n in (6, 8, 10, 12) for s in range(3)
+                   for m in ("balanced", "unbalanced"))
+    selected = {r["instance"]: r for r in rows
+                if r["family"].startswith("mod3-tseitin/") or r["instance"].startswith("tseitin3-")}
+    directory = root / "harness" / "136" / "instances"
+    if sorted(selected) != names or sorted(p.name for p in directory.glob("tseitin3-*")) != [
+            n + ".cnf" for n in names]:
+        raise PackVerifyError("mod3-tseitin input set differs")
+    instances = []
+    for name in names:
+        r = selected[name]
+        n = int(name.split("-")[1][1:])
+        data = (directory / (name + ".cnf")).read_bytes()
+        lines = data.decode("ascii").splitlines()
+        if not lines or lines[0] != "p cnf %d %d" % (3 * n, 8 * n) or len(lines) != 1 + 8 * n:
+            raise PackVerifyError(name + ": CNF dimensions differ")
+        clauses = []
+        for line in lines[1:]:
+            vals = [int(t) for t in line.split()]
+            if len(vals) < 2 or vals[-1] != 0 or any(v == 0 or abs(v) > 3 * n for v in vals[:-1]):
+                raise PackVerifyError(name + ": malformed clause")
+            clauses.append(vals[:-1])
+        sides: list[list[list[int]]] = [[], []]
+        charges: list[list[int]] = [[], []]
+        for j in range(2 * n):
+            block = clauses[j * 4:(j + 1) * 4]
+            vs = sorted(set(abs(l) for c in block for l in c))
+            if len(vs) != 3:
+                raise PackVerifyError(name + ": vertex block does not have three variables")
+            found = [c for c in (0, 1, 2) if _gf3_saturates(block, vs, c)]
+            if len(found) != 1:
+                raise PackVerifyError(name + ": vertex block is not a GF(3) constraint")
+            side = int(j >= n)
+            sides[side].append(vs)
+            charges[side].append(found[0])
+        for side in sides:
+            if sorted(v for vs in side for v in vs) != list(range(1, 3 * n + 1)):
+                raise PackVerifyError(name + ": edge incidence differs")
+        sums = [sum(charges[0]) % 3, sum(charges[1]) % 3]
+        mode = name.rsplit("-", 1)[1]
+        if (r["family"] != "mod3-tseitin/" + mode or r["vars"] != 3 * n
+                or r["clauses"] != 8 * n or sums != ([1, 0] if mode == "unbalanced" else [0, 0])):
+            raise PackVerifyError(name + ": decoded CNF differs from ledger")
+        imbalance = sums[0] != sums[1]
+        if imbalance and r["oracle"] != "UNSAT":
+            raise PackVerifyError(name + ": imbalance contradicts oracle")
+        state = states.get(name, "closed")
+        instances.append({
+            "instance": name,
+            "family": r["family"],
+            "cnf_sha256": hashlib.sha256(data).hexdigest(),
+            "variables": 3 * n,
+            "clauses": 8 * n,
+            "left_vertex_charges": charges[0],
+            "right_vertex_charges": charges[1],
+            "side_sums_mod3": sums,
+            "gf3_imbalance_obstruction": imbalance,
+            "state": state,
+            "oracle": r["oracle"],
+            "det_affine": r["det_affine"],
+            "flag": "immediate GF(3) imbalance obstruction" if imbalance and state == "open" else "none",
+        })
+
+    by_id = {r["instance"]: r for r in rows}
+    detectors = {}
+    for d in ("det_binary", "det_local", "det_pair", "det_affine", "det_resolution"):
+        vals = [by_id[k][d] for k in opened]
+        if any(v not in (0, 1) for v in vals):
+            raise PackVerifyError("invalid detector value")
+        detectors[d] = {"cells": len(vals), "silent": vals.count(0)}
+    rules = [{"rule": c["name"], "fields": sorted(set(a["field"] for a in c["atoms"]))}
+             for c in LEDGER_SPEC["clauses"]]
+    n09 = {
+        "id": "N09",
+        "open_rows": len(opened),
+        "detectors": detectors,
+        "cells": sum(d["cells"] for d in detectors.values()),
+        "silent_cells": sum(d["silent"] for d in detectors.values()),
+        "ledger_rules": rules,
+        "ledger_rule_count": len(rules),
+        "rules_reading_det_pair_or_det_affine": [
+            r["rule"] for r in rules if "det_pair" in r["fields"] or "det_affine" in r["fields"]],
+    }
+    rec: dict[str, Any] = {
+        "format": "pack-side.mod3-tseitin-gf3.v0",
+        "format_note": "format label only, not a schema; schema remains mbcad.receipt.v0",
+        "declared_bound": 100000,
+        "rules_sha256": res["rules_sha256"],
+        "counts": {
+            "rows": len(rows),
+            "closed": res["n_closed"],
+            "held": sum(1 for s in states.values() if s == "held"),
+            "open": res["n_open"],
+            "decoded": len(instances),
+            "unbalanced": sum(1 for i in instances if i["side_sums_mod3"] == [1, 0]),
+            "balanced": sum(1 for i in instances if i["side_sums_mod3"] == [0, 0]),
+            "balanced_unsat": sum(1 for i in instances
+                                  if not i["gf3_imbalance_obstruction"] and i["oracle"] == "UNSAT"),
+            "det_affine_silent": sum(1 for i in instances if i["det_affine"] == 0),
+        },
+        "instances": instances,
+        "open_rows_flagged": [i["instance"] for i in instances if i["flag"] != "none"],
+        "upstream": {
+            "detector": "det_affine",
+            "upstream_function": "Unrestricted.hasAffineConflict",
+            "pinned_commit": "ca3791673e311a33091645383ea382ae830201b2",
+            "calculus": "parity over GF(2) only",
+            "note": (
+                "at the pinned commit, upstream det_affine recognizes parity over GF(2) only; "
+                "it extracts parity equations and combines them modulo 2. Its recorded silence "
+                "on these 24 stored CNFs is expected by construction on this encoding. "
+                "This statement concerns det_affine only; other upstream detectors may still "
+                "refute some of the same CNFs."
+            ),
+        },
+        "n09": n09,
+        "verdict": (
+            "stored mod3-tseitin CNFs decoded over GF(3); every open row stays open; "
+            "the rule set and the declared bound 100000 are unchanged; closed is never certified"
+        ),
+        "uncovered_stages": [
+            {"stage": "upstream_execution",
+             "why": "the upstream detector and solver are not rerun; the statement about det_affine describes the pinned upstream source, and the ledger values are read as recorded"},
+            {"stage": "balanced_instances",
+             "why": "equal side sums are necessary but not sufficient for satisfiability; a balanced instance may still be UNSAT"},
+            {"stage": "other_encodings",
+             "why": "only the stored 136 mod3-tseitin encoding in four-clause vertex blocks is decoded"},
+            {"stage": "other_bounds",
+             "why": "ledger states are computed only for the declared bound 100000"},
+            {"stage": "report_rendering",
+             "why": "the text and JSON rendering of this record is not compared by this script"},
+        ],
+    }
+    rec["record_sha256"] = sha_obj(rec)
+    return rec
+
+
+def check_mod3_tseitin_gf3(pack_side: Path = HERE, ledger: Path = LEDGER) -> Checks:
+    import tempfile
+
+    ch = Checks("mod3-tseitin-gf3")
+    root = pack_side.parent
+    try:
+        mine = recompute_mod3_tseitin_gf3(root)
+    except (PackVerifyError, OSError, ValueError, KeyError, IndexError) as exc:
+        ch.fail("C30", "stored CNFs and ledger readable and GF(3) record recomputable", str(exc))
+        return ch
+    ch.expect("C30", "recomputed counts", mine["counts"], {
+        "rows": 97, "closed": 41, "held": 0, "open": 56, "decoded": 24,
+        "unbalanced": 12, "balanced": 12, "balanced_unsat": 6, "det_affine_silent": 24})
+    ch.expect("C30", "flagged open rows", mine["open_rows_flagged"], [
+        "tseitin3-N10-s0-unbalanced", "tseitin3-N10-s2-unbalanced",
+        "tseitin3-N12-s2-unbalanced", "tseitin3-N8-s2-unbalanced"])
+    n09 = mine["n09"]
+    ch.expect("C30", "N09 detector silence and ledger rules",
+              (n09["open_rows"], n09["cells"], n09["silent_cells"],
+               n09["ledger_rule_count"], n09["rules_reading_det_pair_or_det_affine"]),
+              (56, 280, 280, 7, []))
+
+    code, out = run_target(["mod3_tseitin_gf3.py", "--json", "--verify"], pack_side)
+    ch.expect("C30", "mod3_tseitin_gf3.py --json --verify exit code", code, 0)
+    try:
+        printed = json.loads(out)
+    except ValueError:
+        ch.fail("C30", "printed record is JSON", "not valid JSON")
+        return ch
+    if not isinstance(printed, dict):
+        ch.fail("C30", "printed record shape", "unexpected shape")
+        return ch
+    ch.expect("C30", "printed record fields", sorted(printed), sorted(mine))
+    for key in mine:
+        ch.expect("C30", "printed " + key + " equals recomputed", printed.get(key), mine[key])
+
+    marker = ("N09 detector silence: 280/280 cells on 56 open rows; "
+              "ledger rules reading det_pair or det_affine: 0/7")
+    code, text = run_target(["mod3_tseitin_gf3.py", "--verify"], pack_side)
+    ch.expect("C30", "mod3_tseitin_gf3.py --verify exit code", code, 0)
+    for m in (
+        "decoded mod3-tseitin CNFs: 24",
+        "unbalanced: 12  side sums mod 3: (1,0)",
+        "balanced: 12  side sums mod 3: (0,0)",
+        "open rows with immediate GF(3) imbalance obstruction: 4",
+        "upstream det_affine (pinned ca37916): parity over GF(2) only",
+        marker,
+        "verify: ok",
+    ):
+        ch.expect("C30", "text report states " + m, m in text, True)
+    code, out = run_target(["mod3_tseitin_gf3.py", "--n09", "--verify"], pack_side)
+    ch.expect("C30", "N09 recheck", (code, out), (0, marker + "\nverify: ok\n"))
+    try:
+        recorded = [l for l in (pack_side / "checked_negative_results.md").read_text(
+            encoding="utf-8").splitlines() if l.startswith("| N09 |")]
+        cells = [c.strip() for c in recorded[0].strip().strip("|").split(" | ")] if len(recorded) == 1 else []
+    except OSError:
+        cells = []
+    ch.expect("C30", "N09 recorded row", (len(cells), len(cells) == 7 and
+              (chr(96) + marker + chr(96)) in cells[4]), (7, True))
+
+    target = Path("harness/136/instances/tseitin3-N8-s2-unbalanced.cnf")
+    original = (root / target).read_bytes()
+    with tempfile.TemporaryDirectory(prefix="verify-mod3-tseitin-gf3-") as tmp:
+        copy = Path(tmp)
+        (copy / target).parent.mkdir(parents=True)
+        (copy / "pack_side").mkdir()
+        shutil.copy2(root / "harness/136/ledger.csv", copy / "harness/136/ledger.csv")
+        shutil.copy2(pack_side / "checked_negative_results.md", copy / "pack_side/checked_negative_results.md")
+        for p in (root / "harness/136/instances").glob("tseitin3-*.cnf"):
+            shutil.copy2(p, copy / "harness/136/instances" / p.name)
+        (copy / target).write_bytes(_nc_break(original, "mod3_cnf_balanced"))
+        ch.expect("C30", "negative-control input changed", (copy / target).read_bytes() != original, True)
+        code, rejected = run_target(
+            ["mod3_tseitin_gf3.py", "--root", str(copy), "--json", "--verify"], pack_side)
+        ch.expect("C30", "negative control rejected", (code, rejected), (1, ""))
+    ch.expect("C30", "stored CNF unchanged", (root / target).read_bytes() == original, True)
+    return ch
+
+
+# ---------------------------------------------------------------------------
 # Record and CLI
 # ---------------------------------------------------------------------------
 
@@ -2940,6 +3212,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_negative_control(pack_side))
     if "open-row-quotient" in sections:
         results.append(check_open_row_quotient(pack_side, ledger))
+    if "mod3-tseitin-gf3" in sections:
+        results.append(check_mod3_tseitin_gf3(pack_side, ledger))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -3018,7 +3292,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="negative-control record of negative_control_record.py")
     g.add_argument("--open-row-quotient", action="store_true",
                    help="open-row quotient of open_row_quotient.py")
-    g.add_argument("--all", action="store_true", help="all eleven (default)")
+    g.add_argument("--mod3-tseitin-gf3", action="store_true",
+                   help="GF(3) check of mod3_tseitin_gf3.py, including N09")
+    g.add_argument("--all", action="store_true", help="all twelve (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -3043,9 +3319,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["negative-control"]
     elif args.open_row_quotient:
         sections = ["open-row-quotient"]
+    elif args.mod3_tseitin_gf3:
+        sections = ["mod3-tseitin-gf3"]
     else:
         sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline", "second-pass",
-                    "recorded-receipt-residual", "operand-order", "preregistered", "negative-control", "open-row-quotient"]
+                    "recorded-receipt-residual", "operand-order", "preregistered", "negative-control", "open-row-quotient", "mod3-tseitin-gf3"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)

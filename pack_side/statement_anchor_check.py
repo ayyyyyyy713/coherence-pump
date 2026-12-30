@@ -164,13 +164,13 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "7d3c803201c34dde55894d306179d9b69ac92440fcb9e3a188b0e82520d8ed05",
+        "fe77157ac322189e315ba0973d5e1e4d33fdcce153f37563f4b5109fcc0ae4c4",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
     StatementAnchor(
         "C21", "pack_side/checked_negative_results.md",
-        "049106ff54873590339e8e93a1d5f2f4aa2166294ad207afb22583a418d43acd",
+        "99423280322bec4657a1fbdc4df6494b05071977ac3dbe0dab00f736212d97d2",
         ("N01", "136 ledger", "0087f84d3859", "077ab07ebdf9", "b4dc1c7b1154", "8ba86b36b2bd",
          "214f241b748b", "71ec6117d24e", "anchor: FAILED", "verify_split_record.py",
          "exit 1"),
@@ -210,19 +210,24 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C27", "pack_side/preregistered_checks_note.md",
-        "010a9b9d8746e103bc46ea68a9875c57c98ab8bef66c0a88cb5904029bffe9d4",
-        ("executable audit rows", "20/20", "uncovered stages",
+        "98953a7d49f3cfbe9424c78e5fc39ab667a55503aed9f5d525a398dc9a1aa88e",
+        ("executable audit rows", "21/21", "uncovered stages",
          "claim_command_execution", "git_history_ordering"),
     ),
     StatementAnchor(
         "C28", "pack_side/negative_control_record_note.md",
-        "d4d89a17e2b41ef0b23e44d49e104e5a493d1f39171e2fc6d583d7ea2868da01",
-        ('executable audit rows', '20/20', 'audit integrity is not theorem truth', 'uncovered stages', 'control_representativeness', 'mutation_coverage'),
+        "ca381db613ad92b41f81940ba3a83c247a1fbd30960d2fd969ce52cf00c60d97",
+        ('executable audit rows', '21/21', 'audit integrity is not theorem truth', 'uncovered stages', 'control_representativeness', 'mutation_coverage'),
     ),
     StatementAnchor(
         "C29", "pack_side/open_row_quotient_note.md",
         "02d460c3584abbcf41a116fb5697236d416fe28eb2875414897d4b8db27b7f16",
         ('56 open rows', '41 groups', 'grouping by prefix-only baseline charge, not formula equivalence', 'named residual', '100000'),
+    ),
+    StatementAnchor(
+        "C30", "pack_side/mod3_tseitin_gf3_note.md",
+        "eaaddf59782be32ba25428efe0af3a330117accff3e4287f2994603721c8b648",
+        ('24/24 CNFs decode', '(1,0)', '(0,0)', 'immediate GF(3) imbalance obstruction', 'ca37916', 'N09', '280/280', '0/7'),
     ),
 )
 

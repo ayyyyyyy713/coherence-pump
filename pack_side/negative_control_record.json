@@ -139,6 +139,13 @@
       "description": "change the fallback charge of an open prefix-attributed suffix row to 1",
       "mutation": "ledger_charge_changed",
       "target": "harness/136/ledger.csv"
+    },
+    {
+      "claim_id": "C30",
+      "control_sha256": "c76ca34ae4adf44751d61fff720790a4dd0f45b5dd09d4349a9608c63892a010",
+      "description": "replace the first vertex block of an open unbalanced mod3-tseitin CNF with the preceding charge, balancing the instance",
+      "mutation": "mod3_cnf_balanced",
+      "target": "harness/136/instances/tseitin3-N8-s2-unbalanced.cnf"
     }
   ],
   "format": "pack-side.negative-control-record.v0",

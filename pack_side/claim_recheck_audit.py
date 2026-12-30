@@ -106,6 +106,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C27": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C28": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C29": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C30": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -826,10 +827,10 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         "C27",
         "pack_side/preregistered_checks_note.md",
-        "Pre-registered checks of the executable audit rows: 20 executable rows "
+        "Pre-registered checks of the executable audit rows: 21 executable rows "
         "each have a stored expected exit code and markers with a digest of that "
-        "expectation; the live expectation matches the stored expectation on 20/20 "
-        "rows, 3 spec changes are recorded, and each row records that the checked "
+        "expectation; the live expectation matches the stored expectation on 21/21 "
+        "rows, 5 spec changes are recorded, and each row records that the checked "
         "goal was fixed before the run; 7 uncovered stages are listed beside the verdict.",
         EXECUTABLE,
         (
@@ -837,9 +838,9 @@ CLAIMS: tuple[Claim, ...] = (
                 ("preregistered_checks.py", "--verify"),
                 0,
                 (
-                    "executable rows: 20  stored rows: 20  matched rows: 20",
-                    "recorded spec changes: 3  spec changes used: 0",
-                    "goal fixed before run: 20/20",
+                    "executable rows: 21  stored rows: 21  matched rows: 21",
+                    "recorded spec changes: 5  spec changes used: 0",
+                    "goal fixed before run: 21/21",
                     "uncovered stages (7):",
                     "verify: ok",
                 ),
@@ -854,9 +855,9 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         "C28",
         "pack_side/negative_control_record_note.md",
-        "Negative-control record for the executable audit rows: 20 executable rows "
-        "each have one negative control run in a temporary copy, 20/20 unchanged "
-        "baselines are accepted and 20/20 negative controls are rejected; audit "
+        "Negative-control record for the executable audit rows: 21 executable rows "
+        "each have one negative control run in a temporary copy, 21/21 unchanged "
+        "baselines are accepted and 21/21 negative controls are rejected; audit "
         "integrity is not theorem truth; 9 uncovered stages are listed beside the verdict.",
         EXECUTABLE,
         (
@@ -864,8 +865,8 @@ CLAIMS: tuple[Claim, ...] = (
                 ("negative_control_record.py", "--verify"),
                 0,
                 (
-                    "executable rows: 20  negative controls: 20  rejected: 20  accepted: 0",
-                    "unchanged baselines accepted: 20/20",
+                    "executable rows: 21  negative controls: 21  rejected: 21  accepted: 0",
+                    "unchanged baselines accepted: 21/21",
                     "unfinished or baseline failed: 0",
                     "source files unchanged: True",
                     "audit integrity is not theorem truth",
@@ -908,6 +909,35 @@ CLAIMS: tuple[Claim, ...] = (
         ),
         kill_condition=(
             "falsified if python3 open_row_quotient.py --verify: exit code "
+            "is not 0, the command cannot run, stdout lacks any of the 10 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
+    Claim(
+        "C30",
+        "pack_side/mod3_tseitin_gf3_note.md",
+        'Mod3-Tseitin GF(3) check: 24 stored CNFs decode, 12 unbalanced with vertex-side sums (1,0) and 12 balanced with vertex-side sums (0,0); 4 open unbalanced rows carry an immediate GF(3) imbalance obstruction and stay open; upstream det_affine at pinned ca37916 recognizes parity over GF(2) only; N09 records detector silence in 280/280 cells on 56 open rows and 0/7 ledger rules reading det_pair or det_affine; 5 uncovered stages are listed beside the verdict.',
+        EXECUTABLE,
+        (
+            Step(
+                ("mod3_tseitin_gf3.py", "--verify"),
+                0,
+                (
+                    'rows: 97  closed: 41  held: 0  open: 56',
+                    'declared bound: 100000',
+                    'decoded mod3-tseitin CNFs: 24',
+                    'unbalanced: 12  side sums mod 3: (1,0)',
+                    'balanced: 12  side sums mod 3: (0,0)',
+                    'open rows with immediate GF(3) imbalance obstruction: 4',
+                    'upstream det_affine (pinned ca37916): parity over GF(2) only; det_affine silent: 24/24',
+                    'N09 detector silence: 280/280 cells on 56 open rows; ledger rules reading det_pair or det_affine: 0/7',
+                    'uncovered stages (5):',
+                    'verify: ok',
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 mod3_tseitin_gf3.py --verify: exit code "
             "is not 0, the command cannot run, stdout lacks any of the 10 expected "
             "marker(s); otherwise not-yet-falsified"
         ),
@@ -1115,6 +1145,7 @@ SEPARATE_PACK_CLAIMS = {
     "C27": "preregistered",
     "C28": "negative-control",
     "C29": "open-row-quotient",
+    "C30": "mod3-tseitin-gf3",
 }
 
 

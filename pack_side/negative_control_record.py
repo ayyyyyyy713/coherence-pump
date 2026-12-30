@@ -69,6 +69,7 @@ TARGETS = {
     "split_output_changed": SPLIT,
     "preregistered_digest": "pack_side/preregistered_checks.json",
     "control_removed": "pack_side/negative_control_record.json",
+    "mod3_cnf_balanced": "harness/136/instances/tseitin3-N8-s2-unbalanced.cnf",
 }
 
 UNCOVERED_STAGES = (
@@ -351,6 +352,11 @@ def mutate(data: bytes, mutation: str, path: Path | None = None) -> bytes:
             value = row["expectation_sha256"]
             row["expectation_sha256"] = ("1" if value[0] == "0" else "0") + value[1:]
             changed = (json.dumps(obj, indent=2, sort_keys=True) + "\n").encode("utf-8")
+        elif mutation == "mod3_cnf_balanced":
+            old = b"1 2 3 0\n-1 -2 0\n-1 -3 0\n-2 -3 0\n"
+            if data.splitlines(keepends=True)[1:5] != old.splitlines(keepends=True):
+                raise ControlError("mod3 CNF control block differs. No partial record.")
+            changed = _replace_once(data, old, b"-1 2 0\n-2 1 0\n-2 3 0\n-3 2 0\n")
         elif mutation == "control_removed":
             obj = json.loads(data.decode("utf-8"))
             obj["controls"] = [c for c in obj["controls"] if c.get("claim_id") != "C01"]
@@ -463,6 +469,7 @@ def run_row(repo: Path, exp: dict[str, Any], control: dict[str, Any] | None) -> 
 def source_digests(repo: Path) -> dict[str, str]:
     out: dict[str, str] = {}
     paths = [repo / LEDGER]
+    paths.extend(sorted((repo / "harness" / "136" / "instances").glob("tseitin3-*.cnf")))
     paths.extend(p for p in (repo / "pack_side").rglob("*")
                  if p.is_file() and "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo"))
     try:
@@ -533,6 +540,9 @@ def build_report(repo: Path = HERE.parent, controls_path: Path | None = None) ->
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
             (copy / "harness" / "136").mkdir(parents=True)
             shutil.copy2(repo / LEDGER, copy / LEDGER)
+            (copy / "harness" / "136" / "instances").mkdir()
+            for cnf in sorted((repo / "harness" / "136" / "instances").glob("tseitin3-*.cnf")):
+                shutil.copy2(cnf, copy / "harness" / "136" / "instances" / cnf.name)
             if controls_path.resolve() != (pack / "negative_control_record.json").resolve():
                 shutil.copy2(controls_path, copy / "pack_side" / "negative_control_record.json")
             workers = min(4, max(1, os.cpu_count() or 1), len(expectations))
