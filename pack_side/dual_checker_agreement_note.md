@@ -59,6 +59,8 @@ When both checkers pass and they share code or inputs, the agreement is a consis
 
 **Separate check.** `pack_side/verify_pack_computations.py` reads the claim registry with its own AST reader and reruns both checkers of every covered row under its own standard-library trace, recording the files each checker opens and the modules each executes. It derives each row's analysis from that trace and recomputes sharing, labels, and counts from its own derivation. It compares these with the recorded analysis, verdicts, sharing, and labels for every row. In the audit, the recorded output is the JSON printed by the C31 command in the same audit; when run on its own, this section runs `dual_checker_agreement.py --json --verify`. It also reruns the swapped-label control in a temporary copy (section `dual-checker-agreement`, claim C31). It imports none of the target scripts.
 
+The script's own `--verify` trusts its own trace, and the separate trace in `pack_side/verify_pack_computations.py` is what guards the independence labels.
+
 **Re-check.** From `pack_side/`, run `python -m unittest test_dual_checker_agreement`, `python3 dual_checker_agreement.py --json --verify`, and `python3 verify_pack_computations.py --dual-checker-agreement`. Every stated value must reproduce.
 
 **Status.** Pack-side utility and commentary. Not a production in the auditor. Does not write \(\dot{E}\). Does not become a face. Schema remains `mbcad.receipt.v0`.

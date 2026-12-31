@@ -231,7 +231,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C31", "pack_side/dual_checker_agreement_note.md",
-        "58bbf06ade44bc4d27262e57237a574b4a9167f2d29f2ad12cd464860afaf451",
+        "dfe6a12178b2790ffbbda4d2e0d5cad119691e88033b16f5fd83bd5157b04854",
         ('19 two-checker rows', '18 are consistency checks only', '1 is independent only in code files and input files', 'C01 is independent only in code files and input files', 'compares its recomputation against that output', 'second_checker_compares_with_first_output = true', 'both C01 checkers hold their own copies of the same examples', '2 single-checker rows', '9 commentary-only rows', 'Nothing is repaired'),
     ),
 )
