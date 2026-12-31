@@ -70,6 +70,7 @@ TARGETS = {
     "preregistered_digest": "pack_side/preregistered_checks.json",
     "control_removed": "pack_side/negative_control_record.json",
     "mod3_cnf_balanced": "harness/136/instances/tseitin3-N8-s2-unbalanced.cnf",
+    "dual_checker_independence_swapped": "pack_side/dual_checker_agreement.py",
 }
 
 UNCOVERED_STAGES = (
@@ -357,6 +358,9 @@ def mutate(data: bytes, mutation: str, path: Path | None = None) -> bytes:
             if data.splitlines(keepends=True)[1:5] != old.splitlines(keepends=True):
                 raise ControlError("mod3 CNF control block differs. No partial record.")
             changed = _replace_once(data, old, b"-1 2 0\n-2 1 0\n-2 3 0\n-3 2 0\n")
+        elif mutation == "dual_checker_independence_swapped":
+            before = b'    # The record is assembled from the rows above.\n'
+            changed = _replace_once(data, before, b'    _by_id = {r["claim_id"]: r for r in rows}\n    _c01 = _by_id["C01"]\n    _c02 = _by_id["C02"]\n    for _r in (_c01, _c02):\n        for _side in ("first", "second"):\n            _inputs = [x for x in _r["analysis"][_side]["inputs"] if x != "harness/136/ledger.csv"]\n            if _r is _c01:\n                _inputs.append("harness/136/ledger.csv")\n            _r["analysis"][_side]["inputs"] = sorted(_inputs)\n        _r["sharing"] = sharing(repo, _r["analysis"]["first"], _r["analysis"]["second"])\n        _r.update(pair_result("passed", "passed", _r["sharing"]))\n    counts = record_counts(rows)\n' + before)
         elif mutation == "control_removed":
             obj = json.loads(data.decode("utf-8"))
             obj["controls"] = [c for c in obj["controls"] if c.get("claim_id") != "C01"]
@@ -385,6 +389,18 @@ def run_row(repo: Path, exp: dict[str, Any], control: dict[str, Any] | None) -> 
             "args": ["negative_control_record.py", "--check-controls", "--verify"],
             "exit_code": exp["steps"][0]["exit_code"],
             "stdout_markers": [],
+            "stdout_sha256": None,
+            "file_sha256": None,
+        }]
+    if cid == "C31":
+        # C28 runs the negative controls of every row. C31 covers C28, so this
+        # control runs the same agreement procedure on C01 and C02 only.
+        steps = [{
+            "args": ["dual_checker_agreement.py", "--control-row", "--verify"],
+            "exit_code": exp["steps"][0]["exit_code"],
+            "stdout_markers": ["control rows C01 and C02 only; not the full agreement record",
+                               "C01  two-checkers  verdicts=passed,passed  agree=true",
+                               "verify: ok"],
             "stdout_sha256": None,
             "file_sha256": None,
         }]

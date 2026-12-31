@@ -41,6 +41,8 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Sequence
@@ -67,7 +69,7 @@ HUMAN_REVIEWED_NO = "no"
 # Per-row verification profile, closed vocabularies.
 # checked_by: how the row's executable recheck is carried out.
 SELF_REPLAY = "self-replay"                # a pack_side/ script replayed through itself
-SEPARATE_VERIFIER = "separate-verifier"    # a separate verifier sharing no code with the target script
+SEPARATE_VERIFIER = "separate-verifier"    # a verifier run separately from the target script; it may still share code or inputs
 CHECKED_BY_NONE = "none"                   # commentary-only; never rerun
 CHECKED_BY_VALUES = (SELF_REPLAY, SEPARATE_VERIFIER, CHECKED_BY_NONE)
 # reaches: how far the row's check reaches.
@@ -107,6 +109,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C28": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C29": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C30": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C31": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -842,10 +845,10 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         "C27",
         "pack_side/preregistered_checks_note.md",
-        "Pre-registered checks of the executable audit rows: 21 executable rows "
+        "Pre-registered checks of the executable audit rows: 22 executable rows "
         "each have a stored expected exit code and markers with a digest of that "
-        "expectation; the live expectation matches the stored expectation on 21/21 "
-        "rows, 7 spec changes are recorded, and each row records that the checked "
+        "expectation; the live expectation matches the stored expectation on 22/22 "
+        "rows, 9 spec changes are recorded, and each row records that the checked "
         "goal was fixed before the run; 7 uncovered stages are listed beside the verdict.",
         EXECUTABLE,
         (
@@ -853,9 +856,9 @@ CLAIMS: tuple[Claim, ...] = (
                 ("preregistered_checks.py", "--verify"),
                 0,
                 (
-                    "executable rows: 21  stored rows: 21  matched rows: 21",
-                    "recorded spec changes: 7  spec changes used: 0",
-                    "goal fixed before run: 21/21",
+                    "executable rows: 22  stored rows: 22  matched rows: 22",
+                    "recorded spec changes: 9  spec changes used: 0",
+                    "goal fixed before run: 22/22",
                     "uncovered stages (7):",
                     "verify: ok",
                 ),
@@ -870,9 +873,9 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         "C28",
         "pack_side/negative_control_record_note.md",
-        "Negative-control record for the executable audit rows: 21 executable rows "
-        "each have one negative control run in a temporary copy, 21/21 unchanged "
-        "baselines are accepted and 21/21 negative controls are rejected; audit "
+        "Negative-control record for the executable audit rows: 22 executable rows "
+        "each have one negative control run in a temporary copy, 22/22 unchanged "
+        "baselines are accepted and 22/22 negative controls are rejected; audit "
         "integrity is not theorem truth; 9 uncovered stages are listed beside the verdict.",
         EXECUTABLE,
         (
@@ -880,8 +883,8 @@ CLAIMS: tuple[Claim, ...] = (
                 ("negative_control_record.py", "--verify"),
                 0,
                 (
-                    "executable rows: 21  negative controls: 21  rejected: 21  accepted: 0",
-                    "unchanged baselines accepted: 21/21",
+                    "executable rows: 22  negative controls: 22  rejected: 22  accepted: 0",
+                    "unchanged baselines accepted: 22/22",
                     "unfinished or baseline failed: 0",
                     "source files unchanged: True",
                     "audit integrity is not theorem truth",
@@ -954,6 +957,33 @@ CLAIMS: tuple[Claim, ...] = (
         kill_condition=(
             "falsified if python3 mod3_tseitin_gf3.py --verify: exit code "
             "is not 0, the command cannot run, stdout lacks any of the 10 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
+    Claim(
+        "C31",
+        "pack_side/dual_checker_agreement_note.md",
+        'Dual-checker agreement record over C01-C30: 19 two-checker rows agree with both checkers passing, of which 18 are consistency checks only because the checkers share code or inputs and 1 (C01) is independent only in code files and input files; C01 second checker runs residual_dual_order.py and compares against that output (second_checker_compares_with_first_output = true), and both C01 checkers hold their own copies of the same examples; 0 disagreements; 3 pairs share code and 18 pairs share inputs; 2 single-checker rows are not counted as agreements; 9 commentary-only rows have no checker; a disagreement is a failed row and nothing is repaired; 8 uncovered stages are listed beside the verdict.',
+        EXECUTABLE,
+        (
+            Step(
+                ("dual_checker_agreement.py", "--json", "--verify"),
+                0,
+                (
+                    '"audit_rows_covered": 30,',
+                    '"two_checker_rows": 19',
+                    '"single_checker_rows": 2,',
+                    '"commentary_only_rows": 9,',
+                    '"consistency_checks": 18,',
+                    '"independent_agreements": 1,',
+                    '"disagreements": 0,',
+                    '"failed_rows": 0,',
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 dual_checker_agreement.py --json --verify: exit code "
+            "is not 0, the command cannot run, stdout lacks any of the 8 expected "
             "marker(s); otherwise not-yet-falsified"
         ),
     ),
@@ -1065,6 +1095,9 @@ def normalize_stdout(text: str, repo: Path) -> str:
     )
 
 
+_DUAL_CAPTURE: ContextVar[dict[str, Any] | None] = ContextVar("dual_capture", default=None)
+
+
 def _check_step(step: Step, cwd: Path, split: Path, problems: list[str]) -> dict[str, Any]:
     args = [a.replace("{split}", str(split)) for a in step.args]
     try:
@@ -1077,6 +1110,9 @@ def _check_step(step: Step, cwd: Path, split: Path, problems: list[str]) -> dict
     for m in step.stdout_markers:
         if m not in proc.stdout:
             problems.append(f"{step.display()}: missing marker {m!r}")
+    captured = _DUAL_CAPTURE.get()
+    if captured is not None and tuple(step.args) == ("dual_checker_agreement.py", "--json", "--verify"):
+        captured["output"] = (proc.returncode, proc.stdout, str(cwd.resolve()))
     out_sha = _sha(normalize_stdout(proc.stdout, cwd.parent).encode("utf-8"))
     if step.stdout_sha256 is not None and out_sha != step.stdout_sha256:
         problems.append(f"{step.display()}: stdout sha256 differs")
@@ -1161,6 +1197,7 @@ SEPARATE_PACK_CLAIMS = {
     "C28": "negative-control",
     "C29": "open-row-quotient",
     "C30": "mod3-tseitin-gf3",
+    "C31": "dual-checker-agreement",
 }
 
 
@@ -1191,7 +1228,33 @@ def audit(
         statement_rows = {r["claim_id"]: r for r in sac.check_all(claims, statements, repo)}
     except sac.StatementError as exc:
         raise AuditError(str(exc))
-    rows = [_check_claim(c, repo) for c in claims]
+    captured: dict[str, Any] = {}
+
+    def run_claims(selected: list[Claim]) -> dict[str, dict[str, Any]]:
+        token = _DUAL_CAPTURE.set(captured)
+        try:
+            return {c.claim_id: _check_claim(c, repo) for c in selected}
+        finally:
+            _DUAL_CAPTURE.reset(token)
+
+    full_dual = any(c.claim_id == "C31" for c in claims) and len(claims) > 1
+    if full_dual:
+        # Run the independent claim commands concurrently, preserving registry order.
+        heavy = [c for c in claims if c.claim_id in ("C28", "C31")]
+        light = [c for c in claims if c.claim_id not in ("C28", "C31")]
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futures = [pool.submit(run_claims, [c]) for c in heavy]
+            futures.append(pool.submit(run_claims, light))
+            by_claim: dict[str, dict[str, Any]] = {}
+            for future in futures:
+                by_claim.update(future.result())
+        rows = [by_claim[c.claim_id] for c in claims]
+    else:
+        token = _DUAL_CAPTURE.set(captured)
+        try:
+            rows = [_check_claim(c, repo) for c in claims]
+        finally:
+            _DUAL_CAPTURE.reset(token)
     for row in rows:
         st = statement_rows[row["claim_id"]]
         row["statement"] = {
@@ -1211,10 +1274,16 @@ def audit(
 
         sections = sorted({SEPARATE_PACK_CLAIMS[cid] for cid in separate_ids})
         try:
-            pv = vpc.claim_results(
-                vpc.verify(sections, repo / "pack_side", repo / "harness" / "136" / "ledger.csv",
-                           repo / "pack_side" / "receipts_v0_recorded.jsonl")
-            )
+            prior = captured.get("output")
+            if prior is not None and prior[2] == str((repo / "pack_side").resolve()) \
+                    and "dual-checker-agreement" in sections:
+                verified = vpc.verify(sections, repo / "pack_side", repo / "harness" / "136" / "ledger.csv",
+                                      repo / "pack_side" / "receipts_v0_recorded.jsonl",
+                                      dual_checker_output=(prior[0], prior[1]))
+            else:
+                verified = vpc.verify(sections, repo / "pack_side", repo / "harness" / "136" / "ledger.csv",
+                                      repo / "pack_side" / "receipts_v0_recorded.jsonl")
+            pv = vpc.claim_results(verified)
         except vpc.PackVerifyError as exc:
             raise AuditError("separate verifier: %s" % exc)
         for row in rows:

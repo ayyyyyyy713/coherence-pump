@@ -164,7 +164,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "087c9cea3d6812b0316947f1f4380a1f43cc27bee5030a7bd678d78675b7e52c",
+        "848ba8c1b3de9c1641906103d66033d7b3c7abed0eac7fb1ae4d69c2bef965c6",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
@@ -210,14 +210,14 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C27", "pack_side/preregistered_checks_note.md",
-        "0b14e39e9275c300cd9a67793ef8db6d1043f6b069981f08d27e7fb42c1c7f76",
-        ("executable audit rows", "21/21", "uncovered stages",
+        "da569521a794186e7ea1b65a53f19e1f4715ae128a43c513c7e1bbf2e8b16d4c",
+        ("executable audit rows", "22/22", "uncovered stages",
          "claim_command_execution", "git_history_ordering"),
     ),
     StatementAnchor(
         "C28", "pack_side/negative_control_record_note.md",
-        "ca381db613ad92b41f81940ba3a83c247a1fbd30960d2fd969ce52cf00c60d97",
-        ('executable audit rows', '21/21', 'audit integrity is not theorem truth', 'uncovered stages', 'control_representativeness', 'mutation_coverage'),
+        "b0b6a160e3ab7a1ab46558704c44f152d1a1e356396d5454375be728332d916b",
+        ('executable audit rows', '22/22', 'audit integrity is not theorem truth', 'uncovered stages', 'control_representativeness', 'mutation_coverage'),
     ),
     StatementAnchor(
         "C29", "pack_side/open_row_quotient_note.md",
@@ -228,6 +228,11 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
         "C30", "pack_side/mod3_tseitin_gf3_note.md",
         "eaaddf59782be32ba25428efe0af3a330117accff3e4287f2994603721c8b648",
         ('24/24 CNFs decode', '(1,0)', '(0,0)', 'immediate GF(3) imbalance obstruction', 'ca37916', 'N09', '280/280', '0/7'),
+    ),
+    StatementAnchor(
+        "C31", "pack_side/dual_checker_agreement_note.md",
+        "58bbf06ade44bc4d27262e57237a574b4a9167f2d29f2ad12cd464860afaf451",
+        ('19 two-checker rows', '18 are consistency checks only', '1 is independent only in code files and input files', 'C01 is independent only in code files and input files', 'compares its recomputation against that output', 'second_checker_compares_with_first_output = true', 'both C01 checkers hold their own copies of the same examples', '2 single-checker rows', '9 commentary-only rows', 'Nothing is repaired'),
     ),
 )
 

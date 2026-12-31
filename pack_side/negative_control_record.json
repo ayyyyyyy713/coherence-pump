@@ -146,6 +146,13 @@
       "description": "replace the first vertex block of an open unbalanced mod3-tseitin CNF with the preceding charge, balancing the instance",
       "mutation": "mod3_cnf_balanced",
       "target": "harness/136/instances/tseitin3-N8-s2-unbalanced.cnf"
+    },
+    {
+      "claim_id": "C31",
+      "control_sha256": "72308816b22d1e460bdf76d054491b12f6a92751efaf03c32b01b5a12226ea41",
+      "description": "swap the recorded independence labels of C01 and C02 by changing which of them records the ledger as a shared input",
+      "mutation": "dual_checker_independence_swapped",
+      "target": "pack_side/dual_checker_agreement.py"
     }
   ],
   "format": "pack-side.negative-control-record.v0",

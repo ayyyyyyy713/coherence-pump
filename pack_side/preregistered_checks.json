@@ -588,9 +588,9 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 21  stored rows: 21  matched rows: 21",
-              "recorded spec changes: 7  spec changes used: 0",
-              "goal fixed before run: 21/21",
+              "executable rows: 22  stored rows: 22  matched rows: 22",
+              "recorded spec changes: 9  spec changes used: 0",
+              "goal fixed before run: 22/22",
               "uncovered stages (7):",
               "verify: ok"
             ],
@@ -598,7 +598,7 @@
           }
         ]
       },
-      "expectation_sha256": "c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09",
+      "expectation_sha256": "15335fe132fc296a20e9b5bc4363bc11d329b5d5dd6b50abc7044a9c83c48bd2",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -616,8 +616,8 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 21  negative controls: 21  rejected: 21  accepted: 0",
-              "unchanged baselines accepted: 21/21",
+              "executable rows: 22  negative controls: 22  rejected: 22  accepted: 0",
+              "unchanged baselines accepted: 22/22",
               "unfinished or baseline failed: 0",
               "source files unchanged: True",
               "audit integrity is not theorem truth",
@@ -628,7 +628,7 @@
           }
         ]
       },
-      "expectation_sha256": "b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065",
+      "expectation_sha256": "6586a14cc9732f79d23f91a91c6129e0665a41098ee089fd056b747d73076f3d",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -697,6 +697,38 @@
       "expectation_sha256": "d22d89b044b55337a23b4843ec2b88ad0d5e094824c4608b3efa0ca9fcc2369c",
       "generator_independent": true,
       "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C31",
+      "expectation": {
+        "claim_id": "C31",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "dual_checker_agreement.py",
+              "--json",
+              "--verify"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "\"audit_rows_covered\": 30,",
+              "\"two_checker_rows\": 19",
+              "\"single_checker_rows\": 2,",
+              "\"commentary_only_rows\": 9,",
+              "\"consistency_checks\": 18,",
+              "\"independent_agreements\": 1,",
+              "\"disagreements\": 0,",
+              "\"failed_rows\": 0,"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "80e43e9276489c29d066bd2595b8e846038828a8747d1c6771722e6b5ae2d5eb",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
     }
   ],
   "spec_changes": [
@@ -741,6 +773,18 @@
       "new_expectation_sha256": "c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09",
       "note": "C01 extended with predicted closing bounds; the stored C27 expectation is updated to the new count of recorded spec changes, including this one, and records this spec change.",
       "previous_expectation_sha256": "a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d"
+    },
+    {
+      "claim_id": "C27",
+      "new_expectation_sha256": "15335fe132fc296a20e9b5bc4363bc11d329b5d5dd6b50abc7044a9c83c48bd2",
+      "note": "C31 dual-checker agreement record added as the twenty-second executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09"
+    },
+    {
+      "claim_id": "C28",
+      "new_expectation_sha256": "6586a14cc9732f79d23f91a91c6129e0665a41098ee089fd056b747d73076f3d",
+      "note": "C31 dual-checker agreement record added as the twenty-second executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065"
     }
   ]
 }

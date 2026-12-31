@@ -42,6 +42,9 @@ with the anchors the claim-to-recheck audit states:
 * (l) the mod3-Tseitin GF(3) check: the 24 stored mod3-tseitin CNFs decoded
   into vertex-side sums modulo 3, with N09 detector silence on the open rows.
 
+* (m) the dual-checker agreement record: both verdicts of each audit row,
+  single-checker rows, and whether the two checkers share code or inputs.
+
 Isolation
 ---------
 This module imports nothing from residual_dual_order.py, residual_ledger.py,
@@ -2451,10 +2454,10 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
         ch.fail("C27", "inputs readable", str(exc))
         return ch
     ch.expect("C27", "stored format", stored.get("format"), PR_FORMAT)
-    ch.expect("C27", "recomputed executable rows", len(live), 21)
+    ch.expect("C27", "recomputed executable rows", len(live), 22)
     rows = stored.get("rows") if isinstance(stored.get("rows"), list) else []
-    ch.expect("C27", "stored rows", len(rows), 21)
-    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}, {'claim_id': 'C27', 'new_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd'}, {'claim_id': 'C28', 'new_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58'}, {'claim_id': 'C27', 'new_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac'}, {'claim_id': 'C28', 'new_expectation_sha256': 'b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11'}, {'claim_id': 'C01', 'previous_expectation_sha256': 'f5a1b6e444ae0f5eaf16c46ee2ace6efe349181e1ed36ba0b7f64eb45e3d9287', 'new_expectation_sha256': '50073c37f3fb05d0e6e1d3355ba56348cbc8782311ea4f58644e69d07a33d2e8', 'note': 'C01 extended with the step-limit independence record and its predicted closing bounds derived before the run from each declared rule and start; the original C01 command and markers are kept.'}, {'claim_id': 'C27', 'previous_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d', 'new_expectation_sha256': 'c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09', 'note': 'C01 extended with predicted closing bounds; the stored C27 expectation is updated to the new count of recorded spec changes, including this one, and records this spec change.'}])
+    ch.expect("C27", "stored rows", len(rows), 22)
+    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}, {'claim_id': 'C27', 'new_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd'}, {'claim_id': 'C28', 'new_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58'}, {'claim_id': 'C27', 'new_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac'}, {'claim_id': 'C28', 'new_expectation_sha256': 'b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11'}, {'claim_id': 'C01', 'new_expectation_sha256': '50073c37f3fb05d0e6e1d3355ba56348cbc8782311ea4f58644e69d07a33d2e8', 'note': 'C01 extended with the step-limit independence record and its predicted closing bounds derived before the run from each declared rule and start; the original C01 command and markers are kept.', 'previous_expectation_sha256': 'f5a1b6e444ae0f5eaf16c46ee2ace6efe349181e1ed36ba0b7f64eb45e3d9287'}, {'claim_id': 'C27', 'new_expectation_sha256': 'c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09', 'note': 'C01 extended with predicted closing bounds; the stored C27 expectation is updated to the new count of recorded spec changes, including this one, and records this spec change.', 'previous_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d'}, {'claim_id': 'C27', 'previous_expectation_sha256': 'c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09', 'new_expectation_sha256': '15335fe132fc296a20e9b5bc4363bc11d329b5d5dd6b50abc7044a9c83c48bd2', 'note': 'C31 dual-checker agreement record added as the twenty-second executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.'}, {'claim_id': 'C28', 'previous_expectation_sha256': 'b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065', 'new_expectation_sha256': '6586a14cc9732f79d23f91a91c6129e0665a41098ee089fd056b747d73076f3d', 'note': 'C31 dual-checker agreement record added as the twenty-second executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.'}])
     stored_by = {}
     digest_ok = True
     fixed_ok = True
@@ -2488,11 +2491,11 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
         printed = {}
     ch.expect("C27", "printed format", printed.get("format"), PR_FORMAT)
     ch.expect("C27", "printed ok", printed.get("ok"), True)
-    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 21)
-    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 21)
-    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 21)
-    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 7)
-    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 21)
+    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 22)
+    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 22)
+    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 22)
+    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 9)
+    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 22)
     printed_rows = printed.get("rows") if isinstance(printed.get("rows"), list) else []
     printed_digests = {r.get("claim_id"): r.get("expectation_sha256") for r in printed_rows if isinstance(r, dict)}
     recomputed_digests = {e["claim_id"]: _pr_digest(e) for e in live}
@@ -2504,9 +2507,9 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
     code, text = run_target(["preregistered_checks.py", "--verify"], pack_side)
     ch.expect("C27", "preregistered_checks.py --verify exit code", code, 0)
     ch.expect("C27", "text report states matched rows",
-              "executable rows: 21  stored rows: 21  matched rows: 21" in text, True)
+              "executable rows: 22  stored rows: 22  matched rows: 22" in text, True)
     ch.expect("C27", "text report states goal fixed before run",
-              "goal fixed before run: 21/21" in text, True)
+              "goal fixed before run: 22/22" in text, True)
     ch.expect("C27", "text report states verify ok", "verify: ok" in text, True)
     ch.expect("C27", "text report lists every uncovered stage",
               all(name in text for name in PR_UNCOVERED), True)
@@ -2539,6 +2542,7 @@ NC_EXPECTED = {
     "C28": "control_removed",
     "C29": "ledger_charge_changed",
     "C30": "mod3_cnf_balanced",
+    "C31": "dual_checker_independence_swapped",
 }
 NC_UNCOVERED = [
     "control_representativeness",
@@ -2554,6 +2558,8 @@ NC_UNCOVERED = [
 
 
 def _nc_target(mutation: str) -> str:
+    if mutation == "dual_checker_independence_swapped":
+        return "pack_side/dual_checker_agreement.py"
     if mutation == "mod3_cnf_balanced":
         return "harness/136/instances/tseitin3-N8-s2-unbalanced.cnf"
     if mutation == "orbit_start":
@@ -2572,6 +2578,13 @@ def _nc_target(mutation: str) -> str:
 
 
 def _nc_break(data: bytes, mutation: str) -> bytes:
+    if mutation == "dual_checker_independence_swapped":
+        text = data.decode("utf-8")
+        point = '    # The record is assembled from the rows above.\n'
+        if text.count(point) != 1:
+            raise ValueError("independence-label control input differs")
+        insertion = '    _by_id = {r["claim_id"]: r for r in rows}\n    _c01 = _by_id["C01"]\n    _c02 = _by_id["C02"]\n    for _r in (_c01, _c02):\n        for _side in ("first", "second"):\n            _inputs = [x for x in _r["analysis"][_side]["inputs"] if x != "harness/136/ledger.csv"]\n            if _r is _c01:\n                _inputs.append("harness/136/ledger.csv")\n            _r["analysis"][_side]["inputs"] = sorted(_inputs)\n        _r["sharing"] = sharing(repo, _r["analysis"]["first"], _r["analysis"]["second"])\n        _r.update(pair_result("passed", "passed", _r["sharing"]))\n    counts = record_counts(rows)\n'
+        return text.replace(point, insertion + point, 1).encode("utf-8")
     if mutation == "mod3_cnf_balanced":
         text = data.decode("utf-8")
         lines = text.splitlines(keepends=True)
@@ -2688,6 +2701,13 @@ def _nc_replay_group(copy: Path, split_dir: Path, ids: list[str],
                     steps = [{"args": ["negative_control_record.py", "--verify"] if broken else
                               ["negative_control_record.py", "--check-controls", "--verify"],
                               "exit_code": 0, "stdout_markers": [],
+                              "stdout_sha256": None, "file_sha256": None}]
+                if cid == "C31":
+                    steps = [{"args": ["dual_checker_agreement.py", "--control-row", "--verify"],
+                              "exit_code": 0,
+                              "stdout_markers": ["control rows C01 and C02 only; not the full agreement record",
+                                                 "C01  two-checkers  verdicts=passed,passed  agree=true",
+                                                 "verify: ok"],
                               "stdout_sha256": None, "file_sha256": None}]
                 env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
                 if cid == "C28":
@@ -2841,7 +2861,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
               [printed.get(k) for k in ("executable_rows", "control_rows", "baseline_accepted_rows",
                                         "rejected_controls", "accepted_controls",
                                         "unfinished_or_baseline_failed", "commentary_only_rows")],
-              [21, 21, 21, 21, 0, 0, 9])
+              [22, 22, 22, 22, 0, 0, 9])
     projected = []
     for r in printed.get("rows", []):
         c = r.get("negative_control", {})
@@ -2859,7 +2879,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
     ch.expect("C28", "printed negative controls equal independent replay", projected, mine)
     ch.expect("C28", "printed rows record rejection",
               all(r.get("rejected") is True and bool(r.get("rejection_reasons"))
-                  for r in printed.get("rows", [])) and len(printed.get("rows", [])) == 21, True)
+                  for r in printed.get("rows", [])) and len(printed.get("rows", [])) == 22, True)
     ch.expect("C28", "printed expectation digests",
               {r.get("claim_id"): r.get("expectation_sha256") for r in printed.get("rows", [])},
               live_digests)
@@ -2880,7 +2900,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
     code, text = run_target(["negative_control_record.py", "--verify"], pack_side)
     ch.expect("C28", "negative_control_record.py --verify exit code", code, 0)
     ch.expect("C28", "text report states rejected controls",
-              "executable rows: 21  negative controls: 21  rejected: 21  accepted: 0" in text, True)
+              "executable rows: 22  negative controls: 22  rejected: 22  accepted: 0" in text, True)
     ch.expect("C28", "text report states audit integrity is not theorem truth",
               "audit integrity is not theorem truth" in text, True)
     ch.expect("C28", "text report states verify ok", "verify: ok" in text, True)
@@ -3345,12 +3365,573 @@ def check_mod3_tseitin_gf3(pack_side: Path = HERE, ledger: Path = LEDGER) -> Che
 
 
 # ---------------------------------------------------------------------------
+# (m) Dual-checker agreement record
+# ---------------------------------------------------------------------------
+
+_DC_IMPORT_CACHE: dict[tuple[str, str, str], set[str]] = {}
+
+
+def _dc_imports(root: Path, entries: list[str]) -> set[str]:
+    result: set[str] = set()
+    pending = list(entries)
+    while pending:
+        module = pending.pop()
+        if module in result:
+            continue
+        result.add(module)
+        key = (str(root), module, hashlib.sha256((root / module).read_bytes()).hexdigest())
+        if key not in _DC_IMPORT_CACHE:
+            if len(_DC_IMPORT_CACHE) >= 256:
+                _DC_IMPORT_CACHE.clear()
+            _DC_IMPORT_CACHE[key] = _dc_direct(root, module)[0]
+        pending.extend(_DC_IMPORT_CACHE[key] - result)
+    return result
+
+
+def _dc_bodies(root: Path, module: str) -> list[tuple[str, str]]:
+    out = []
+    if not module.endswith(".py"):
+        return out
+    for fn in ast.walk(ast.parse((root / module).read_text(encoding="utf-8"))):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        statements = fn.body
+        if statements and isinstance(statements[0], ast.Expr) \
+                and isinstance(statements[0].value, ast.Constant) \
+                and isinstance(statements[0].value.value, str):
+            statements = statements[1:]
+        block = ast.Module(body=statements, type_ignores=[])
+        if len(list(ast.walk(block))) >= 40:
+            key = hashlib.sha256(ast.dump(block).encode("utf-8")).hexdigest()
+            out.append((key, module + ":" + fn.name))
+    return out
+
+
+_DC_TRACE = r'''
+import atexit as _ax, json as _js, os as _os, sys as _sy
+_root = _os.environ.get("PACK_SIDE_SEPARATE_TRACE")
+if _root:
+    _file = _os.path.join(_root, str(_os.getpid()) + ".trace")
+    _active = False
+    _known = set()
+
+    def _emit(values):
+        global _active
+        _active = True
+        try:
+            handle = _os.open(_file, _os.O_WRONLY | _os.O_APPEND | _os.O_CREAT, 0o600)
+            try:
+                data = (_js.dumps(values) + "\n").encode("utf-8")
+                while data:
+                    data = data[_os.write(handle, data):]
+            finally:
+                _os.close(handle)
+        except BaseException:
+            _os._exit(71)
+        finally:
+            _active = False
+
+    def _observe(kind, values):
+        if _active or (kind != "open" and kind != "exec"):
+            return
+        try:
+            if kind == "exec":
+                code = values[0]
+                if code.co_name != "<module>" or not code.co_filename:
+                    return
+                value = ("code", _os.getpid(), _os.path.abspath(code.co_filename))
+            else:
+                target = values[0]
+                if target is None or isinstance(target, int):
+                    return
+                path = _os.path.abspath(_os.fsdecode(target))
+                if path.startswith(_root + _os.sep):
+                    return
+                mode = values[1]
+                flag = values[2] if len(values) > 2 and isinstance(values[2], int) else 0
+                readable = ("r" in mode or "+" in mode) if isinstance(mode, str) else (
+                    flag & _os.O_ACCMODE != _os.O_WRONLY)
+                if not readable:
+                    return
+                value = ("read", _os.getpid(), path)
+            if value not in _known:
+                _emit(value)
+                _known.add(value)
+        except BaseException:
+            _os._exit(71)
+
+    try:
+        _arguments = list(_sy.orig_argv[1:])
+        _entry = ""
+        _i = 0
+        while _i < len(_arguments):
+            _word = _arguments[_i]
+            if _word in ("-W", "-X"):
+                _i += 2
+                continue
+            if not _word.startswith("-"):
+                _entry = _os.path.abspath(_word)
+                break
+            _i += 1
+        _emit(("start", _os.getpid(), _os.getppid(), _entry))
+        _sy.addaudithook(_observe)
+        _ax.register(lambda: _emit(("end", _os.getpid())))
+    except BaseException:
+        _os._exit(71)
+'''
+
+
+def _dc_relative(root: Path, raw: str) -> str | None:
+    path = Path(os.path.abspath(raw))
+    if path.suffix == ".pyc" and "__pycache__" in path.parts:
+        parts = path.parts
+        index = parts.index("__pycache__")
+        path = Path(*parts[:index], path.name.split(".")[0] + ".py")
+    if path.is_relative_to(root):
+        return path.relative_to(root).as_posix() if path.is_file() else None
+    parts = path.parts
+    for index in range(1, len(parts) - 1):
+        if parts[index] not in ("harness", "pack_side"):
+            continue
+        relative = Path(*parts[index:])
+        if (root / relative).is_file() and (parts[index] == "harness" or len(relative.parts) == 2):
+            return relative.as_posix()
+    if path.name == "SPLIT.json" or (path.name.startswith("split-C") and path.name.endswith(".json")):
+        return "<split record>"
+    return None
+
+
+def _dc_derive(pack_side: Path, registry_kinds: dict[str, str],
+               executable: dict[str, Any], mapping: dict[str, str]) -> dict[str, dict[str, Any]]:
+    """Derive every row's verdicts and analysis from this verifier's own traced runs."""
+    import itertools
+    import tempfile
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    root = pack_side.parent.resolve()
+    pack = root / "pack_side"
+    counter = itertools.count()
+    lock = threading.Lock()
+
+    with tempfile.TemporaryDirectory(prefix="verify-dual-trace-") as tmp:
+        base = Path(tmp)
+        hooks = base / "hooks"
+        hooks.mkdir()
+        (hooks / "sitecustomize.py").write_text(_DC_TRACE, encoding="utf-8")
+
+        def launch(args: list[str]) -> tuple[subprocess.CompletedProcess, Path]:
+            with lock:
+                folder = base / str(next(counter))
+            folder.mkdir()
+            env = dict(os.environ)
+            env.update({"PYTHONDONTWRITEBYTECODE": "1",
+                        "PACK_SIDE_SEPARATE_TRACE": str(folder),
+                        "PACK_SIDE_DUAL_CHECKER_ACTIVE": "1"})
+            previous = env.get("PYTHONPATH")
+            env["PYTHONPATH"] = str(hooks) + (os.pathsep + previous if previous else "")
+            try:
+                process = subprocess.Popen([sys.executable, *args], cwd=pack, env=env,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            except OSError as exc:
+                raise ValueError("separate trace could not start %s" % args[0]) from exc
+            try:
+                stdout, stderr = process.communicate(timeout=600)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+                raise ValueError("separate trace timed out: %s" % args[0])
+            (folder / "root").write_text(str(process.pid), encoding="ascii")
+            return subprocess.CompletedProcess(args, process.returncode, stdout, stderr), folder
+
+        def collect(folders: list[Path], descendants: bool) -> dict[str, list[str]]:
+            code: set[str] = set()
+            reads: set[str] = set()
+            comparisons: set[str] = set()
+
+            def add(target: set[str], raw: str) -> None:
+                if raw:
+                    relative = _dc_relative(root, raw)
+                    if relative is not None:
+                        target.add(relative)
+
+            for folder in folders:
+                root_pid = int((folder / "root").read_text(encoding="ascii"))
+                starts: dict[int, tuple[int, str]] = {}
+                ends: set[int] = set()
+                events = []
+                for file in sorted(folder.glob("*.trace")):
+                    for line in file.read_text(encoding="utf-8").splitlines():
+                        event = json.loads(line)
+                        if not isinstance(event, list) or not event:
+                            raise ValueError("malformed separate trace")
+                        kind = event[0]
+                        if kind == "start" and len(event) == 4:
+                            starts[event[1]] = (event[2], event[3])
+                        elif kind == "end" and len(event) == 2:
+                            ends.add(event[1])
+                        elif kind in ("read", "code") and len(event) == 3:
+                            events.append(event)
+                        else:
+                            raise ValueError("malformed separate trace")
+                if root_pid not in starts or set(starts) != ends:
+                    raise ValueError("separate trace is missing or incomplete")
+                included = {root_pid}
+                if descendants:
+                    changed = True
+                    while changed:
+                        before = len(included)
+                        included.update(pid for pid, (parent, _) in starts.items() if parent in included)
+                        changed = len(included) != before
+                for pid, (_, entry) in starts.items():
+                    add(code if pid in included else comparisons, entry)
+                for kind, pid, raw in events:
+                    if pid in included:
+                        add(code if kind == "code" else reads, raw)
+            return {"code": sorted(code), "reads": sorted(reads - code),
+                    "comparisons": sorted(comparisons)}
+
+        def primary(cid: str) -> tuple[str, dict[str, list[str]], list[str]]:
+            exp = executable[cid]
+            good = True
+            folders = []
+            with tempfile.TemporaryDirectory(prefix="verify-dual-split-") as split_tmp:
+                split = Path(split_tmp) / "SPLIT.json"
+                for step in exp["steps"]:
+                    result, folder = launch([arg.replace("{split}", str(split)) for arg in step["args"]])
+                    folders.append(folder)
+                    good = good and result.returncode == step["exit_code"]
+                    good = good and all(marker in result.stdout for marker in step["stdout_markers"])
+                    normalized = result.stdout.replace(str(root), "<repo>")
+                    normalized = re.sub(r"^(solver_ms\b[^\n]*\):).*$", r"\1 <timing>",
+                                        normalized, flags=re.MULTILINE)
+                    if step.get("stdout_sha256") is not None:
+                        good = good and hashlib.sha256(normalized.encode("utf-8")).hexdigest() == step["stdout_sha256"]
+                    if "--emit-split" in step["args"]:
+                        split.write_text(result.stdout, encoding="utf-8")
+                    if step.get("file_sha256") is not None:
+                        good = good and split.is_file() and hashlib.sha256(
+                            split.read_bytes()).hexdigest() == step["file_sha256"]
+            files = []
+            for item in exp["file_checks"]:
+                files.append(item["path"])
+                path = root / item["path"]
+                if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]:
+                    good = False
+            return ("passed" if good else "failed"), collect(folders, True), files
+
+        def secondary(section: str) -> tuple[dict[str, str], dict[str, list[str]]]:
+            result, folder = launch(["verify_pack_computations.py", "--" + section, "--json"])
+            data = json.loads(result.stdout)
+            if not isinstance(data, dict) or data.get("sections") != [section] \
+                    or not isinstance(data.get("claims"), dict) or result.returncode not in (0, 1):
+                raise ValueError("separate trace received no usable result for " + section)
+            verdicts = {}
+            for cid, value in data["claims"].items():
+                if not isinstance(value, dict) or type(value.get("checks")) is not int \
+                        or type(value.get("failed")) is not int:
+                    raise ValueError("separate trace received an invalid verdict")
+                verdicts[cid] = "passed" if value["checks"] > 0 and value["failed"] == 0 else "failed"
+            if result.returncode == 0 and "failed" in verdicts.values():
+                raise ValueError("separate trace received contradictory verdicts")
+            if result.returncode == 1 and all(v == "passed" for v in verdicts.values()):
+                verdicts = {cid: "failed" for cid in verdicts}
+            return verdicts, collect([folder], False)
+
+        ids = [cid for cid in registry_kinds if cid != "C31"]
+        run_ids = [cid for cid in ids if cid in executable]
+        sections = sorted({mapping[cid] for cid in run_ids if cid in mapping})
+        run_ids.sort(key=lambda cid: (cid != "C28", cid))
+        sections.sort(key=lambda section: (section != "negative-control", section))
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            first_jobs = {}
+            for cid in run_ids[:1]:
+                first_jobs[cid] = pool.submit(primary, cid)
+            second_jobs = {section: pool.submit(secondary, section) for section in sections}
+            for cid in run_ids[1:]:
+                first_jobs[cid] = pool.submit(primary, cid)
+            first_results = {cid: job.result() for cid, job in first_jobs.items()}
+            second_results = {section: job.result() for section, job in second_jobs.items()}
+
+    closure_cache: dict[str, tuple[set[str], set[str]]] = {}
+
+    def describe(entries: list[str], traced: dict[str, list[str]],
+                 extra: list[str]) -> dict[str, Any]:
+        # Close over each entry through the module graph derived below.
+        code = set(traced["code"])
+        dynamic: set[str] = set()
+        todo = list(entries) + [m for m in traced["code"] if m.endswith(".py")]
+        visited: set[str] = set()
+        while todo:
+            module = todo.pop()
+            if module in visited:
+                continue
+            visited.add(module)
+            if module not in closure_cache:
+                closure_cache[module] = _dc_direct(root, module)
+            dependencies, loads = closure_cache[module]
+            code.add(module)
+            dynamic.update(loads)
+            todo.extend(dependencies - visited)
+        return {"checkers": list(entries), "code": sorted(code),
+                "dynamic_loading": sorted(dynamic),
+                "inputs": sorted((set(traced["reads"]) | set(extra)) - code),
+                "comparison_subprocesses": traced["comparisons"]}
+
+    derived: dict[str, dict[str, Any]] = {}
+    for cid in ids:
+        if cid not in executable:
+            derived[cid] = {"coverage": "none", "verdicts": []}
+            continue
+        verdict, traced, files = first_results[cid]
+        entries = list(dict.fromkeys("pack_side/" + step["args"][0] for step in executable[cid]["steps"]))
+        item: dict[str, Any] = {"coverage": "single-checker",
+                                "verdicts": [{"checker": entries, "verdict": verdict}]}
+        if cid in mapping:
+            section = mapping[cid]
+            verdicts, second_trace = second_results[section]
+            if cid not in verdicts:
+                raise ValueError("separate trace omitted " + cid)
+            second = "pack_side/verify_pack_computations.py"
+            item["coverage"] = "two-checkers"
+            item["verdicts"].append({"checker": [second], "verdict": verdicts[cid]})
+            item["analysis"] = {"first": describe(entries, traced, files),
+                                "second": describe([second], second_trace, [])}
+        derived[cid] = item
+    for section, (verdicts, _) in second_results.items():
+        if set(verdicts) - set(mapping):
+            raise ValueError("separate trace returned unmapped rows for " + section)
+    return derived
+
+
+def _dc_direct(root: Path, module: str) -> tuple[set[str], set[str]]:
+    tree = ast.parse((root / module).read_text(encoding="utf-8"))
+    names: list[str] = []
+    dynamic: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                dynamic.add(module)
+            if node.module:
+                names.append(node.module)
+            else:
+                names.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.Call):
+            function = node.func
+            name = function.attr if isinstance(function, ast.Attribute) else getattr(function, "id", "")
+            if name in ("__import__", "import_module"):
+                if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                    names.append(node.args[0].value)
+                else:
+                    dynamic.add(module)
+            elif name in ("spec_from_file_location", "run_path", "run_module"):
+                dynamic.add(module)
+    dependencies = set()
+    for name in names:
+        filename = name.split(".")[0] + ".py"
+        for candidate in ("pack_side/" + filename, filename):
+            if (root / candidate).is_file():
+                dependencies.add(candidate)
+                break
+    return dependencies, dynamic
+
+def check_dual_checker_agreement(pack_side: Path = HERE,
+                                 previous_output: tuple[int, str] | None = None) -> Checks:
+    import tempfile
+
+    ch = Checks("dual-checker-agreement")
+    root = pack_side.parent
+    try:
+        tree = ast.parse((pack_side / "claim_recheck_audit.py").read_text(encoding="utf-8"))
+        registry = {}
+        for stmt in tree.body:
+            targets = stmt.targets if isinstance(stmt, ast.Assign) else (
+                [stmt.target] if isinstance(stmt, ast.AnnAssign) else [])
+            for target in targets:
+                if isinstance(target, ast.Name) and target.id in ("CLAIMS", "SEPARATE_PACK_CLAIMS"):
+                    registry[target.id] = stmt.value
+        kinds = {}
+        for call in registry["CLAIMS"].elts:
+            cid = ast.literal_eval(call.args[0])
+            node = call.args[3]
+            kinds[cid] = node.id if isinstance(node, ast.Name) else ast.literal_eval(node)
+        mapping = ast.literal_eval(registry["SEPARATE_PACK_CLAIMS"])
+        executable = {e["claim_id"]: e for e in
+                      recompute_preregistered_expectations(pack_side / "claim_recheck_audit.py")}
+        from concurrent.futures import ThreadPoolExecutor
+        # The target output and this verifier's own traced runs are separate processes.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            own = pool.submit(_dc_derive, pack_side, kinds, executable, mapping)
+            if previous_output is None:
+                code, out = run_target(["dual_checker_agreement.py", "--json", "--verify"], pack_side)
+            else:
+                # The output printed by C31 earlier in this same audit.
+                code, out = previous_output
+            derived = own.result()
+        ch.expect("C31", "dual_checker_agreement.py --json --verify exit code", code, 0)
+        rec = json.loads(out)
+        if not isinstance(rec, dict):
+            raise ValueError("printed record is not an object")
+        body = {k: v for k, v in rec.items() if k != "record_sha256"}
+        ch.expect("C31", "format", rec.get("format"), "pack-side.dual-checker-agreement.v0")
+        ch.expect("C31", "record digest", rec.get("record_sha256"), sha_obj(body))
+        ch.expect("C31", "record ok", rec.get("ok"), True)
+        ch.expect("C31", "full record", "scope" in rec, False)
+        ch.expect("C31", "separate verifier covers C31", mapping.get("C31"), "dual-checker-agreement")
+        ch.expect("C31", "self row excluded", rec.get("excluded_self", {}).get("claim_id"), "C31")
+        expected_ids = [cid for cid in kinds if cid != "C31"]
+        rows = rec["rows"]
+        ch.expect("C31", "covered audit rows", [r["claim_id"] for r in rows], expected_ids)
+
+        derived_problems = []
+        for row in rows:
+            cid = row["claim_id"]
+            mine = derived.get(cid)
+            if mine is None:
+                derived_problems.append(cid + ": no separately derived row")
+                continue
+            for field in ("coverage", "verdicts"):
+                if canon(row.get(field)) != canon(mine[field]):
+                    derived_problems.append(cid + ": recorded " + field + " differs from separate trace")
+            if mine["coverage"] == "two-checkers":
+                if canon(row.get("analysis")) != canon(mine["analysis"]):
+                    derived_problems.append(cid + ": recorded analysis differs from separate trace")
+            elif "analysis" in row or "sharing" in row:
+                derived_problems.append(cid + ": unexpected recorded analysis or sharing")
+        ch.expect("C31", "analysis and verdicts equal separately traced execution", derived_problems, [])
+
+        totals = {k: 0 for k in (
+            "audit_rows_covered", "two_checker_rows", "single_checker_rows", "commentary_only_rows",
+            "agreements", "consistency_checks", "independent_agreements", "disagreements",
+            "shared_code_pairs", "shared_input_pairs", "failed_rows")}
+        problems = []
+        body_cache: dict[str, list[tuple[str, str]]] = {}
+        for row in rows:
+            cid = row["claim_id"]
+            totals["audit_rows_covered"] += 1
+            if cid not in executable:
+                totals["commentary_only_rows"] += 1
+                want = ("none", "commentary-only", None, False, False, True)
+                if row.get("verdicts") != []:
+                    problems.append(cid + ": commentary-only verdicts")
+            elif cid not in mapping:
+                totals["single_checker_rows"] += 1
+                entries = list(dict.fromkeys("pack_side/" + s["args"][0] for s in executable[cid]["steps"]))
+                want = ("single-checker", "single-checker", None, False, False, True)
+                if row.get("verdicts") != [{"checker": entries, "verdict": "passed"}]:
+                    problems.append(cid + ": single-checker verdict")
+            else:
+                totals["two_checker_rows"] += 1
+                entries = list(dict.fromkeys("pack_side/" + s["args"][0] for s in executable[cid]["steps"]))
+                second = "pack_side/verify_pack_computations.py"
+                if row.get("verdicts") != [
+                    {"checker": entries, "verdict": "passed"},
+                    {"checker": [second], "verdict": "passed"},
+                ]:
+                    problems.append(cid + ": checker verdicts")
+                if row.get("second_checker_section") != mapping[cid]:
+                    problems.append(cid + ": second checker section")
+                mine = derived.get(cid, {})
+                if mine.get("coverage") != "two-checkers":
+                    raise ValueError(cid + ": separate trace has no two-checker analysis")
+                a = mine["analysis"]["first"]
+                b = mine["analysis"]["second"]
+                if a["checkers"] != entries or b["checkers"] != [second]:
+                    problems.append(cid + ": analyzed checkers")
+                for side in (a, b):
+                    if not _dc_imports(root, side["checkers"]).issubset(set(side["code"])):
+                        problems.append(cid + ": imported code omitted")
+                ca, cb = set(a["code"]), set(b["code"])
+                ia, ib = set(a["inputs"]), set(b["inputs"])
+                common_code = sorted(ca & cb)
+                common_inputs = sorted(f for f in (ia | ib)
+                                       if (f in ia or f in ca) and (f in ib or f in cb))
+                share = row["sharing"]
+                bodies = []
+                pair_bodies: list[dict[str, list[str]]] = []
+                for modules in (sorted(ca), sorted(cb)):
+                    found: dict[str, list[str]] = {}
+                    for module in modules:
+                        if module not in body_cache:
+                            body_cache[module] = _dc_bodies(root, module)
+                        for key, label in body_cache[module]:
+                            found.setdefault(key, []).append(label)
+                    pair_bodies.append(found)
+                for key in pair_bodies[0].keys() & pair_bodies[1].keys():
+                    for x in pair_bodies[0][key]:
+                        for y in pair_bodies[1][key]:
+                            if x.split(":", 1)[0] != y.split(":", 1)[0]:
+                                bodies.append([x, y])
+                shared_code = bool(common_code or bodies)
+                shared_inputs = bool(common_inputs)
+                expected_share = {
+                    "shared_code": common_code,
+                    "identical_function_bodies": sorted(bodies),
+                    "shared_inputs": common_inputs,
+                    "shares_code": shared_code,
+                    "shares_inputs": shared_inputs,
+                    "second_checker_compares_with_first_output":
+                        bool(set(b["comparison_subprocesses"]) & set(entries)),
+                }
+                if share != expected_share:
+                    problems.append(cid + ": sharing differs")
+                status = "consistency-check" if shared_code or shared_inputs else "independent-agreement"
+                independent = status == "independent-agreement"
+                totals["agreements"] += 1
+                totals["independent_agreements" if independent else "consistency_checks"] += 1
+                totals["shared_code_pairs"] += int(shared_code)
+                totals["shared_input_pairs"] += int(shared_inputs)
+                want = ("two-checkers", status, True, True, independent, True)
+            got = tuple(row.get(k) for k in (
+                "coverage", "status", "agree", "counted_as_agreement", "counted_as_independent", "ok"))
+            if got != want:
+                problems.append(cid + ": classification %r, expected %r" % (got, want))
+        ch.expect("C31", "rows and sharing", problems, [])
+        ch.expect("C31", "counts", rec.get("counts"), totals)
+
+        code, text = run_target(["dual_checker_agreement.py", "--control-row", "--verify"], pack_side)
+        ch.expect("C31", "control-row baseline text", code, 0)
+        ch.expect("C31", "control-row baseline reports agreement",
+                  "C01  two-checkers  verdicts=passed,passed  agree=true" in text and "verify: ok" in text,
+                  True)
+        with tempfile.TemporaryDirectory(prefix="verify-dual-checker-") as tmp:
+            copy = Path(tmp) / "repo"
+            shutil.copytree(pack_side, copy / "pack_side",
+                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+            target = copy / _nc_target("dual_checker_independence_swapped")
+            original = target.read_bytes()
+            target.write_bytes(_nc_break(original, "dual_checker_independence_swapped"))
+            code, rejected = run_target(
+                ["dual_checker_agreement.py", "--control-row", "--json", "--verify"], copy / "pack_side")
+            ch.expect("C31", "swapped independence labels rejected", (code, rejected), (1, ""))
+            code, observed = run_target(
+                ["dual_checker_agreement.py", "--control-row", "--json"], copy / "pack_side")
+            data = json.loads(observed)
+            altered = {r["claim_id"]: r for r in data["rows"]}
+            ch.expect("C31", "independence-label control changes recorded labels",
+                      [altered[cid]["status"] for cid in ("C01", "C02")],
+                      ["consistency-check", "independent-agreement"])
+        ch.expect("C31", "uncovered stages",
+                  [s.get("stage") for s in rec.get("uncovered_stages", [])],
+                  ["python_runtime_and_host", "embedded_declarations", "output_comparison",
+                   "verifier_section_inputs", "unexecuted_paths", "statement_anchors", "stray_files",
+                   "repository_state_outside_run"])
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, SyntaxError,
+            PackVerifyError) as exc:
+        ch.fail("C31", "dual-checker agreement record readable and checkable",
+                "%s: %s" % (type(exc).__name__, exc))
+    return ch
+
+
+# ---------------------------------------------------------------------------
 # Record and CLI
 # ---------------------------------------------------------------------------
 
 
 def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGER,
-           receipts: Path = RECEIPTS) -> dict[str, Any]:
+           receipts: Path = RECEIPTS, dual_checker_output: tuple[int, str] | None = None) -> dict[str, Any]:
     results: list[Checks] = []
     if "order" in sections:
         order = check_order(pack_side)
@@ -3378,6 +3959,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_open_row_quotient(pack_side, ledger))
     if "mod3-tseitin-gf3" in sections:
         results.append(check_mod3_tseitin_gf3(pack_side, ledger))
+    if "dual-checker-agreement" in sections:
+        results.append(check_dual_checker_agreement(pack_side, dual_checker_output))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -3458,7 +4041,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="open-row quotient of open_row_quotient.py")
     g.add_argument("--mod3-tseitin-gf3", action="store_true",
                    help="GF(3) check of mod3_tseitin_gf3.py, including N09")
-    g.add_argument("--all", action="store_true", help="all twelve (default)")
+    g.add_argument("--dual-checker-agreement", action="store_true",
+                   help="dual-checker agreement record of dual_checker_agreement.py")
+    g.add_argument("--all", action="store_true", help="all thirteen (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -3485,9 +4070,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["open-row-quotient"]
     elif args.mod3_tseitin_gf3:
         sections = ["mod3-tseitin-gf3"]
+    elif args.dual_checker_agreement:
+        sections = ["dual-checker-agreement"]
     else:
         sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline", "second-pass",
-                    "recorded-receipt-residual", "operand-order", "preregistered", "negative-control", "open-row-quotient", "mod3-tseitin-gf3"]
+                    "recorded-receipt-residual", "operand-order", "preregistered", "negative-control", "open-row-quotient", "mod3-tseitin-gf3", "dual-checker-agreement"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)
