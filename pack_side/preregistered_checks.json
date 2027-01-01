@@ -588,9 +588,9 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 23  stored rows: 23  matched rows: 23",
-              "recorded spec changes: 12  spec changes used: 0",
-              "goal fixed before run: 23/23",
+              "executable rows: 24  stored rows: 24  matched rows: 24",
+              "recorded spec changes: 15  spec changes used: 0",
+              "goal fixed before run: 24/24",
               "uncovered stages (7):",
               "verify: ok"
             ],
@@ -598,7 +598,7 @@
           }
         ]
       },
-      "expectation_sha256": "0a58038b6aa57885654f3db9b0c4ac3f9ab6fdd6c6c1c733a212469d88c46bcf",
+      "expectation_sha256": "2f7c4832c69d39c1b5a16588bdf99769660a54588fe1e5ce7e98b53bc4e39446",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -616,8 +616,8 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 23  negative controls: 23  rejected: 23  accepted: 0",
-              "unchanged baselines accepted: 23/23",
+              "executable rows: 24  negative controls: 24  rejected: 24  accepted: 0",
+              "unchanged baselines accepted: 24/24",
               "unfinished or baseline failed: 0",
               "source files unchanged: True",
               "audit integrity is not theorem truth",
@@ -628,7 +628,7 @@
           }
         ]
       },
-      "expectation_sha256": "1744fc11e3f721f22a1ddad72ddd45e91ec59773ed86a0fd05f6f0ceed13bb53",
+      "expectation_sha256": "a2b9699c0323c66f02fad63051d6037b46d776d37d6e3765bc6fae33d7142c9b",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -713,11 +713,11 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "\"audit_rows_covered\": 31,",
-              "\"two_checker_rows\": 20",
+              "\"audit_rows_covered\": 32,",
+              "\"two_checker_rows\": 21",
               "\"single_checker_rows\": 2,",
               "\"commentary_only_rows\": 9,",
-              "\"consistency_checks\": 19,",
+              "\"consistency_checks\": 20,",
               "\"independent_agreements\": 1,",
               "\"disagreements\": 0,",
               "\"failed_rows\": 0,"
@@ -726,7 +726,7 @@
           }
         ]
       },
-      "expectation_sha256": "a7d302a99f3f421bf90c7ec4ad7164f66360ae2b68d40766267c628b0a795d93",
+      "expectation_sha256": "7e91412e80e637644d4173541cfed5656e5b44e6126792da537c0d6c3edd6567",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -761,6 +761,40 @@
         ]
       },
       "expectation_sha256": "6efbb0db05c048fa1b847d201fa450d4806d9032659f67cea6559bce2159aa65",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C33",
+      "expectation": {
+        "claim_id": "C33",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "gate_timing_record.py",
+              "--verify"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "gate timing record (pack-side.gate-timing-record.v0)",
+              "gate state statements: G1, G2, G3, G4, G5",
+              "colder: open at start False  crossing 11.7034  earliest open-gate evaluation 9.8635  gap -1.8399  time floor 3.40e-03",
+              "colder: integrator gate flips open at trial stage t=14.3410, on a rejected step: True; replayed gate opens at 12.0150",
+              "colder divergence: node_E 7.59e-02  replay floor 1.14e-04  liveness floor 1.44e-01  above replay floor True  above liveness floor False",
+              "close branch (GATE_OFF 0.42) fired: cold False  colder False  hot False",
+              "conv (pack-side readout, not a receipt key): cold 0.300 -> 27.426  colder 0.300 -> 26.614  hot 0.300 -> 28.509",
+              "pol (pack-side readout, not a receipt key): cold 0.104 -> 0.044  colder 0.061 -> 0.093  hot 0.159 -> 0.080",
+              "rows closed: 0  bound: 100000",
+              "uncovered stages (9):",
+              "verify: ok"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "497f004b57c1beb022780bbb489f0a5713de2498d90cef08db373246a1217626",
       "generator_independent": true,
       "goal_fixed_before_run": true
     }
@@ -837,6 +871,24 @@
       "new_expectation_sha256": "a7d302a99f3f421bf90c7ec4ad7164f66360ae2b68d40766267c628b0a795d93",
       "note": "C32 kernel switch liveness record added as the twenty-third executable audit row; the stored C31 expectation is updated to the new agreement counts and records this spec change.",
       "previous_expectation_sha256": "80e43e9276489c29d066bd2595b8e846038828a8747d1c6771722e6b5ae2d5eb"
+    },
+    {
+      "claim_id": "C27",
+      "new_expectation_sha256": "2f7c4832c69d39c1b5a16588bdf99769660a54588fe1e5ce7e98b53bc4e39446",
+      "note": "C33 gate timing record added as the twenty-fourth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "0a58038b6aa57885654f3db9b0c4ac3f9ab6fdd6c6c1c733a212469d88c46bcf"
+    },
+    {
+      "claim_id": "C28",
+      "new_expectation_sha256": "a2b9699c0323c66f02fad63051d6037b46d776d37d6e3765bc6fae33d7142c9b",
+      "note": "C33 gate timing record added as the twenty-fourth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "1744fc11e3f721f22a1ddad72ddd45e91ec59773ed86a0fd05f6f0ceed13bb53"
+    },
+    {
+      "claim_id": "C31",
+      "new_expectation_sha256": "7e91412e80e637644d4173541cfed5656e5b44e6126792da537c0d6c3edd6567",
+      "note": "C33 gate timing record added as the twenty-fourth executable audit row; the stored C31 expectation is updated to the new agreement counts and records this spec change.",
+      "previous_expectation_sha256": "a7d302a99f3f421bf90c7ec4ad7164f66360ae2b68d40766267c628b0a795d93"
     }
   ]
 }

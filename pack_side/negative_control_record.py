@@ -73,6 +73,7 @@ TARGETS = {
     "mod3_cnf_balanced": "harness/136/instances/tseitin3-N8-s2-unbalanced.cnf",
     "dual_checker_independence_swapped": "pack_side/dual_checker_agreement.py",
     "kernel_liveness_relabeled": "pack_side/kernel_liveness_record.json",
+    "gate_timing_gap_zeroed": "pack_side/gate_timing_record.json",
 }
 
 UNCOVERED_STAGES = (
@@ -370,6 +371,13 @@ def mutate(data: bytes, mutation: str, path: Path | None = None) -> bytes:
                 raise ControlError("kernel liveness control cell is not a below-floor cell. No partial record.")
             cell["measured_class"]["node_E"] = "LIVE"
             cell["class"]["node_E"] = "LIVE"
+            changed = (json.dumps(obj, indent=1, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+        elif mutation == "gate_timing_gap_zeroed":
+            obj = json.loads(data.decode("utf-8"))
+            block = obj["starts"]["colder"]
+            if not isinstance(block["gap"], float) or block["gap"] == 0.0:
+                raise ControlError("gate timing control gap is not a nonzero stored gap. No partial record.")
+            block["gap"] = 0.0
             changed = (json.dumps(obj, indent=1, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
         elif mutation == "control_removed":
             obj = json.loads(data.decode("utf-8"))

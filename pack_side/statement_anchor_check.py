@@ -164,7 +164,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "fd26df70d902b160557b4d44414e74851234306312289f1dc3b79ed8cedd0029",
+        "a8145ea9fbdd238fce9f3c5638bdba649bb083bf5e73a9c032a49001f97d1771",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
@@ -210,14 +210,14 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C27", "pack_side/preregistered_checks_note.md",
-        "dcb4d993074a3812a684baf837ffce0b714967e3fff0a1de7a2b2d48d1f76226",
-        ("executable audit rows", "23/23", "uncovered stages",
+        "69c230d7edf1598f234df0ddace80de07c2677be34f1f02bf5d6d5b6394b4d04",
+        ("executable audit rows", "24/24", "uncovered stages",
          "claim_command_execution", "git_history_ordering"),
     ),
     StatementAnchor(
         "C28", "pack_side/negative_control_record_note.md",
-        "26a5b4eb43af0605f376956faaf14368ec47ee59e5f8287f549f813dad2edb8f",
-        ('executable audit rows', '23/23', 'audit integrity is not theorem truth', 'uncovered stages', 'control_representativeness', 'mutation_coverage'),
+        "81ad14aa8e6dbd46b26491a3e2900c89fd58e4daab262eecc5c75583ae9fc089",
+        ('executable audit rows', '24/24', 'audit integrity is not theorem truth', 'uncovered stages', 'control_representativeness', 'mutation_coverage'),
     ),
     StatementAnchor(
         "C29", "pack_side/open_row_quotient_note.md",
@@ -231,13 +231,18 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C31", "pack_side/dual_checker_agreement_note.md",
-        "4d5374d5f5b1838b6b31d257400b8768eb544c8339226750e79f3736e65ee79b",
-        ('20 two-checker rows', '19 are consistency checks only', '1 is independent only in code files and input files', 'C01 is independent only in code files and input files', 'compares its recomputation against that output', 'second_checker_compares_with_first_output = true', 'both C01 checkers hold their own copies of the same examples', '2 single-checker rows', '9 commentary-only rows', 'Nothing is repaired'),
+        "66928c55f662e6b5300447074a761d7160931ff1715cd713ca8b0379631f3c37",
+        ('21 two-checker rows', '20 are consistency checks only', '1 is independent only in code files and input files', 'C01 is independent only in code files and input files', 'compares its recomputation against that output', 'second_checker_compares_with_first_output = true', 'both C01 checkers hold their own copies of the same examples', '2 single-checker rows', '9 commentary-only rows', 'Nothing is repaired'),
     ),
     StatementAnchor(
         "C32", "pack_side/kernel_liveness_record_note.md",
         "fb9b7ba7f12461aac5ece4bf65de366552d81fb4776aa9e21c5a743e67a7cd26",
         ('1.44e-01', '6.80e-04', '234', 'zero 53', 'noise 10', 'WEAK 34', 'LIVE 119', 'structural-zero 18', '5.02e-01', 'exactly 0', 'Z1', 'Z4', 'observation only', 'uncovered stages'),
+    ),
+    StatementAnchor(
+        "C33", "pack_side/gate_timing_record_note.md",
+        "380575e9fbf6390c3135fb98c050d7b06dd4176d2290541d6030ed696e703387",
+        ('11.7034', '14.3410', '9.8635', '-1.8399', '3.40e-03', '7.59e-02', '1.14e-04', '1.44e-01', 'G1', 'G5', 'rejected', 'not receipt keys', 'uncovered stages'),
     ),
 )
 

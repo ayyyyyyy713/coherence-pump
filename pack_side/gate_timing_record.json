@@ -1,0 +1,887 @@
+{
+ "bound": 100000,
+ "environment": {
+  "numpy": "2.5.5",
+  "python": "3.13",
+  "scipy": "1.18.1"
+ },
+ "format": "pack-side.gate-timing-record.v0",
+ "gate_state": {
+  "call_reads_levels": [
+   "GATE_OFF",
+   "GATE_ON"
+  ],
+  "dense_output": false,
+  "event": {
+   "direction": 1.0,
+   "name": "_gate_upcross_event",
+   "terminal": false
+  },
+  "gate_class": "HysteresisGate",
+  "pack_computes": [
+   "conv",
+   "pol"
+  ],
+  "pack_gate": "pack_gate",
+  "receipt_reads_conv_or_pol": [],
+  "rhs_calls_gate": true,
+  "rhs_closure_reads": [
+   "gate_fn"
+  ],
+  "rhs_is_lambda_closure": true,
+  "run_gate_instances": [
+   "gate_fn",
+   "pack_gate"
+  ],
+  "state_attributes_set_in_call": [
+   "open"
+  ],
+  "state_attributes_set_in_init": [
+   "open"
+  ],
+  "state_vector_keys": [
+   "E",
+   "thesis",
+   "theta"
+  ],
+  "state_vector_sizes": [
+   "N",
+   "N + 3"
+  ]
+ },
+ "gate_state_statements": [
+  {
+   "id": "G1",
+   "name": "gate_state_outside_state_vector",
+   "reason": "HysteresisGate.__call__ assigns self.open; slice_y accepts sizes N and N + 3 and returns E, theta and thesis",
+   "statement": "the gate state is the attribute open of a HysteresisGate instance; the solver state vector holds E and theta only (sizes N and N + 3)"
+  },
+  {
+   "id": "G2",
+   "name": "gate_state_in_rhs_closure",
+   "reason": "run passes fun=lambda t, y: combined_dynamics(t, y, graph, gate_fn, face_fn); combined_dynamics calls gate_fn",
+   "statement": "the solver's right-hand side is a lambda closure over the first gate instance of run; every right-hand-side call, trial and rejected stages included, calls the gate and can switch it"
+  },
+  {
+   "id": "G3",
+   "name": "event_locates_but_does_not_switch",
+   "reason": "_gate_upcross_event.terminal = False; solve_ivp is called with events=_gate_upcross_event and dense_output=False",
+   "statement": "the upcross event is non-terminal: it locates the crossing on accepted steps but neither restarts the solve nor switches the gate"
+  },
+  {
+   "id": "G4",
+   "name": "replay_gate_separate",
+   "reason": "run creates gate_fn and pack_gate; pack receives pack_gate",
+   "statement": "pack() replays a second HysteresisGate instance in time order on the output grid; the replayed gate fraction reads that replay, not the integrator's gate"
+  },
+  {
+   "id": "G5",
+   "name": "conv_pol_unreported",
+   "reason": "pack assigns conv and pol; no 'conv' or 'pol' key appears in receipt or detroit_receipt",
+   "statement": "pack() computes conv and pol; receipt() and detroit_receipt() read neither"
+  }
+ ],
+ "kernel": {
+  "ATOL": 1e-06,
+  "GATE_OFF": 0.42,
+  "GATE_ON": 0.55,
+  "N": 56,
+  "RTOL": 1e-05,
+  "path": "coherence_pump.py",
+  "sha256": "16720d493722fd7d6ae36c3bbc4ae10049063d9f94b0710c6e5a73201fe6cf3f"
+ },
+ "readouts_note": "conv and pol are named as the kernel source names them; they are pack-side readouts, not receipt keys",
+ "rows_closed": 0,
+ "rule": {
+  "floor_probes": [
+   [
+    "RK45",
+    2e-05,
+    2e-06
+   ],
+   [
+    "RK45",
+    5e-06,
+    5e-07
+   ],
+   [
+    "RK45",
+    1e-06,
+    1e-07
+   ],
+   [
+    "RK45",
+    1e-07,
+    1e-08
+   ],
+   [
+    "RK45",
+    1e-08,
+    1e-10
+   ],
+   [
+    "DOP853",
+    null,
+    null
+   ],
+   [
+    "Radau",
+    null,
+    null
+   ],
+   [
+    "LSODA",
+    null,
+    null
+   ]
+  ],
+  "liveness_record": {
+   "format": "pack-side.kernel-liveness-record.v0",
+   "kernel_sha256": "16720d493722fd7d6ae36c3bbc4ae10049063d9f94b0710c6e5a73201fe6cf3f",
+   "path": "pack_side/kernel_liveness_record.json"
+  },
+  "starts": [
+   "cold",
+   "colder",
+   "hot"
+  ],
+  "statement": "gap = earliest integrator right-hand-side evaluation with the gate open minus the kernel's upcross event time; time floor = largest change of the event time across the floor probes; replay floors = largest change of the event replay across the floor probes; liveness floors are read from the kernel liveness record; a value at or below its floor is not read as an effect"
+ },
+ "starts": {
+  "cold": {
+   "close_branch": {
+    "GATE_OFF": 0.42,
+    "event_replay_close_switches": 0,
+    "integrator_close_flips": 0,
+    "min_mean_E_after_first_open": 0.5586958,
+    "replayed_gate_close_flips": 0
+   },
+   "crossing": {
+    "event_t": null,
+    "grid_t": null
+   },
+   "divergence": {
+    "mean_E": 0.0,
+    "node_E": 0.0
+   },
+   "event_replay": {
+    "switches": []
+   },
+   "flags": {
+    "close_branch_fired": false,
+    "close_branch_fired_in_probes": [],
+    "conv": "grows",
+    "divergence_above_liveness_floor": false,
+    "divergence_above_replay_floor": false,
+    "gap_outside_time_floor": null,
+    "kernel_vs_replay_min_over_probes": 5.843923e-05,
+    "pol": "contracts"
+   },
+   "floors": {
+    "liveness_mean_E": 1.922616e-06,
+    "liveness_node_E": 0.0001008873,
+    "replay_mean_E": 1.922616e-06,
+    "replay_node_E": 0.0001008873,
+    "time": null
+   },
+   "gap": null,
+   "integrator": {
+    "close_flips": 0,
+    "earliest_open_evaluation_t": 0.0,
+    "first_open_flip_on_rejected_step": null,
+    "first_open_flip_t": null,
+    "flips": [],
+    "open_flips": 0,
+    "rhs_calls": 770
+   },
+   "ladder": [
+    {
+     "atol": 2e-06,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.922616e-06,
+      "node_E": 9.991305e-05
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.922616e-06,
+      "node_E": 9.991305e-05
+     },
+     "replay_switches": [],
+     "rtol": 2e-05
+    },
+    {
+     "atol": 5e-07,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 9.882763e-07,
+      "node_E": 5.843923e-05
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 9.882763e-07,
+      "node_E": 5.843923e-05
+     },
+     "replay_switches": [],
+     "rtol": 5e-06
+    },
+    {
+     "atol": 1e-07,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.460135e-06,
+      "node_E": 6.035309e-05
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.460135e-06,
+      "node_E": 6.035309e-05
+     },
+     "replay_switches": [],
+     "rtol": 1e-06
+    },
+    {
+     "atol": 1e-08,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.520748e-06,
+      "node_E": 6.292647e-05
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.520748e-06,
+      "node_E": 6.292647e-05
+     },
+     "replay_switches": [],
+     "rtol": 1e-07
+    },
+    {
+     "atol": 1e-10,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.525777e-06,
+      "node_E": 6.301686e-05
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.525777e-06,
+      "node_E": 6.301686e-05
+     },
+     "replay_switches": [],
+     "rtol": 1e-08
+    },
+    {
+     "atol": null,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.573911e-06,
+      "node_E": 0.0001008873
+     },
+     "method": "DOP853",
+     "replay_delta": {
+      "mean_E": 1.573911e-06,
+      "node_E": 0.0001008873
+     },
+     "replay_switches": [],
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.519569e-06,
+      "node_E": 6.29127e-05
+     },
+     "method": "Radau",
+     "replay_delta": {
+      "mean_E": 1.519569e-06,
+      "node_E": 6.29127e-05
+     },
+     "replay_switches": [],
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.526281e-06,
+      "node_E": 6.103132e-05
+     },
+     "method": "LSODA",
+     "replay_delta": {
+      "mean_E": 1.526281e-06,
+      "node_E": 6.103132e-05
+     },
+     "replay_switches": [],
+     "rtol": null
+    }
+   ],
+   "open_at_start": true,
+   "readouts": {
+    "conv": {
+     "final": 27.42582,
+     "initial": 0.3,
+     "max": 27.42582,
+     "min": 0.3
+    },
+    "pol": {
+     "final": 0.04392873,
+     "initial": 0.104223,
+     "max": 0.2425479,
+     "min": 0.02812624
+    }
+   },
+   "replayed_gate": {
+    "close_flips": 0,
+    "first_open_t": null
+   },
+   "y0_mean": 0.5586958
+  },
+  "colder": {
+   "close_branch": {
+    "GATE_OFF": 0.42,
+    "event_replay_close_switches": 0,
+    "integrator_close_flips": 0,
+    "min_mean_E_after_first_open": 0.5552673,
+    "replayed_gate_close_flips": 0
+   },
+   "crossing": {
+    "event_t": 11.70338,
+    "grid_t": 11.70385
+   },
+   "divergence": {
+    "mean_E": 0.0003512658,
+    "node_E": 0.075874
+   },
+   "event_replay": {
+    "switches": [
+     {
+      "t": 11.70585,
+      "to": "open"
+     }
+    ]
+   },
+   "flags": {
+    "close_branch_fired": false,
+    "close_branch_fired_in_probes": [
+     "DOP853"
+    ],
+    "conv": "grows",
+    "divergence_above_liveness_floor": false,
+    "divergence_above_replay_floor": true,
+    "gap_outside_time_floor": true,
+    "kernel_vs_replay_min_over_probes": 0.01365221,
+    "pol": "grows"
+   },
+   "floors": {
+    "liveness_mean_E": 0.0006800943,
+    "liveness_node_E": 0.1444539,
+    "replay_mean_E": 2.936919e-06,
+    "replay_node_E": 0.000113831,
+    "time": 0.0034
+   },
+   "gap": -1.839885,
+   "integrator": {
+    "close_flips": 0,
+    "earliest_open_evaluation_t": 9.863495,
+    "first_open_flip_on_rejected_step": true,
+    "first_open_flip_t": 14.34097,
+    "flips": [
+     {
+      "call": 29,
+      "largest_time_before": 11.50031,
+      "later_call_at_earlier_time": true,
+      "t": 14.34097,
+      "to": "open"
+     }
+    ],
+    "open_flips": 1,
+    "rhs_calls": 836
+   },
+   "ladder": [
+    {
+     "atol": 2e-06,
+     "earliest_open_evaluation_t": 11.46519,
+     "event_t": 11.70578,
+     "first_open_flip_t": 12.68794,
+     "gap": -0.24059,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 6.335996e-05,
+      "node_E": 0.01365221
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 2.936919e-06,
+      "node_E": 0.000113831
+     },
+     "replay_switches": [
+      11.70586
+     ],
+     "rtol": 2e-05
+    },
+    {
+     "atol": 5e-07,
+     "earliest_open_evaluation_t": 8.484887,
+     "event_t": 11.69998,
+     "first_open_flip_t": 12.32503,
+     "gap": -3.215093,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 0.0005475894,
+      "node_E": 0.1168506
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 9.123378e-07,
+      "node_E": 5.946261e-05
+     },
+     "replay_switches": [
+      11.70587
+     ],
+     "rtol": 5e-06
+    },
+    {
+     "atol": 1e-07,
+     "earliest_open_evaluation_t": 9.313146,
+     "event_t": 11.70217,
+     "first_open_flip_t": 12.22607,
+     "gap": -2.389024,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 0.0004311654,
+      "node_E": 0.09286734
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.361317e-06,
+      "node_E": 6.381435e-05
+     },
+     "replay_switches": [
+      11.70588
+     ],
+     "rtol": 1e-06
+    },
+    {
+     "atol": 1e-08,
+     "earliest_open_evaluation_t": 9.95578,
+     "event_t": 11.70367,
+     "first_open_flip_t": 11.86254,
+     "gap": -1.74789,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 0.0003294319,
+      "node_E": 0.07136859
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.408211e-06,
+      "node_E": 6.434305e-05
+     },
+     "replay_switches": [
+      11.70588
+     ],
+     "rtol": 1e-07
+    },
+    {
+     "atol": 1e-10,
+     "earliest_open_evaluation_t": 10.8133,
+     "event_t": 11.70522,
+     "first_open_flip_t": 12.0266,
+     "gap": -0.89192,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 0.0001772409,
+      "node_E": 0.03864112
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.414465e-06,
+      "node_E": 6.454099e-05
+     },
+     "replay_switches": [
+      11.70588
+     ],
+     "rtol": 1e-08
+    },
+    {
+     "atol": null,
+     "earliest_open_evaluation_t": 10.7896,
+     "event_t": 11.70518,
+     "first_open_flip_t": 12.9321,
+     "gap": -0.91558,
+     "integrator_close_flips": 2,
+     "kernel_vs_replay": {
+      "mean_E": 0.0001817245,
+      "node_E": 0.03960278
+     },
+     "method": "DOP853",
+     "replay_delta": {
+      "mean_E": 1.4377e-06,
+      "node_E": 0.0001048607
+     },
+     "replay_switches": [
+      11.70587
+     ],
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "earliest_open_evaluation_t": 10.3761,
+     "event_t": 11.70587,
+     "first_open_flip_t": 12.6221,
+     "gap": -1.32977,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 0.0003288284,
+      "node_E": 0.07033125
+     },
+     "method": "Radau",
+     "replay_delta": {
+      "mean_E": 1.409101e-06,
+      "node_E": 6.409974e-05
+     },
+     "replay_switches": [
+      11.70588
+     ],
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "earliest_open_evaluation_t": 10.34978,
+     "event_t": 11.70448,
+     "first_open_flip_t": 12.43034,
+     "gap": -1.3547,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 0.0002617566,
+      "node_E": 0.05690023
+     },
+     "method": "LSODA",
+     "replay_delta": {
+      "mean_E": 1.394144e-06,
+      "node_E": 6.388158e-05
+     },
+     "replay_switches": [
+      11.70588
+     ],
+     "rtol": null
+    }
+   ],
+   "open_at_start": false,
+   "readouts": {
+    "conv": {
+     "final": 26.61442,
+     "initial": 0.3,
+     "max": 26.61442,
+     "min": 0.2964999
+    },
+    "pol": {
+     "final": 0.0930699,
+     "initial": 0.06121598,
+     "max": 0.2446787,
+     "min": 0.02769274
+    }
+   },
+   "replayed_gate": {
+    "close_flips": 0,
+    "first_open_t": 12.01502
+   },
+   "y0_mean": 0.2805074
+  },
+  "hot": {
+   "close_branch": {
+    "GATE_OFF": 0.42,
+    "event_replay_close_switches": 0,
+    "integrator_close_flips": 0,
+    "min_mean_E_after_first_open": 0.9046378,
+    "replayed_gate_close_flips": 0
+   },
+   "crossing": {
+    "event_t": null,
+    "grid_t": null
+   },
+   "divergence": {
+    "mean_E": 0.0,
+    "node_E": 0.0
+   },
+   "event_replay": {
+    "switches": []
+   },
+   "flags": {
+    "close_branch_fired": false,
+    "close_branch_fired_in_probes": [],
+    "conv": "grows",
+    "divergence_above_liveness_floor": false,
+    "divergence_above_replay_floor": false,
+    "gap_outside_time_floor": null,
+    "kernel_vs_replay_min_over_probes": 5.710411e-05,
+    "pol": "contracts"
+   },
+   "floors": {
+    "liveness_mean_E": 2.679107e-06,
+    "liveness_node_E": 0.0001599729,
+    "replay_mean_E": 2.679107e-06,
+    "replay_node_E": 0.0001599729,
+    "time": null
+   },
+   "gap": null,
+   "integrator": {
+    "close_flips": 0,
+    "earliest_open_evaluation_t": 0.0,
+    "first_open_flip_on_rejected_step": null,
+    "first_open_flip_t": null,
+    "flips": [],
+    "open_flips": 0,
+    "rhs_calls": 800
+   },
+   "ladder": [
+    {
+     "atol": 2e-06,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 2.679107e-06,
+      "node_E": 0.0001599729
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 2.679107e-06,
+      "node_E": 0.0001599729
+     },
+     "replay_switches": [],
+     "rtol": 2e-05
+    },
+    {
+     "atol": 5e-07,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.035724e-06,
+      "node_E": 5.710411e-05
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.035724e-06,
+      "node_E": 5.710411e-05
+     },
+     "replay_switches": [],
+     "rtol": 5e-06
+    },
+    {
+     "atol": 1e-07,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.391735e-06,
+      "node_E": 6.320632e-05
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.391735e-06,
+      "node_E": 6.320632e-05
+     },
+     "replay_switches": [],
+     "rtol": 1e-06
+    },
+    {
+     "atol": 1e-08,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.450089e-06,
+      "node_E": 6.434277e-05
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.450089e-06,
+      "node_E": 6.434277e-05
+     },
+     "replay_switches": [],
+     "rtol": 1e-07
+    },
+    {
+     "atol": 1e-10,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.456881e-06,
+      "node_E": 6.438983e-05
+     },
+     "method": "RK45",
+     "replay_delta": {
+      "mean_E": 1.456881e-06,
+      "node_E": 6.438983e-05
+     },
+     "replay_switches": [],
+     "rtol": 1e-08
+    },
+    {
+     "atol": null,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.468649e-06,
+      "node_E": 0.0001456106
+     },
+     "method": "DOP853",
+     "replay_delta": {
+      "mean_E": 1.468649e-06,
+      "node_E": 0.0001456106
+     },
+     "replay_switches": [],
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.448133e-06,
+      "node_E": 6.419918e-05
+     },
+     "method": "Radau",
+     "replay_delta": {
+      "mean_E": 1.448133e-06,
+      "node_E": 6.419918e-05
+     },
+     "replay_switches": [],
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "earliest_open_evaluation_t": 0.0,
+     "event_t": null,
+     "first_open_flip_t": null,
+     "gap": null,
+     "integrator_close_flips": 0,
+     "kernel_vs_replay": {
+      "mean_E": 1.449826e-06,
+      "node_E": 6.339853e-05
+     },
+     "method": "LSODA",
+     "replay_delta": {
+      "mean_E": 1.449826e-06,
+      "node_E": 6.339853e-05
+     },
+     "replay_switches": [],
+     "rtol": null
+    }
+   ],
+   "open_at_start": true,
+   "readouts": {
+    "conv": {
+     "final": 28.50936,
+     "initial": 0.3,
+     "max": 28.50936,
+     "min": 0.3
+    },
+    "pol": {
+     "final": 0.08018246,
+     "initial": 0.1593918,
+     "max": 0.2445539,
+     "min": 0.0388268
+    }
+   },
+   "replayed_gate": {
+    "close_flips": 0,
+    "first_open_t": null
+   },
+   "y0_mean": 0.9046378
+  }
+ },
+ "summary": {
+  "close_branch_fired": [],
+  "crossing_starts": [
+   "colder"
+  ],
+  "divergence_above_liveness_floor": [],
+  "divergence_above_replay_floor": [
+   "colder"
+  ],
+  "first_open_flip_on_rejected_step": [
+   "colder"
+  ],
+  "gap": {
+   "colder": -1.839885
+  },
+  "gap_outside_time_floor": [
+   "colder"
+  ],
+  "gate_state_statements": [
+   "G1",
+   "G2",
+   "G3",
+   "G4",
+   "G5"
+  ],
+  "open_at_start": [
+   "cold",
+   "hot"
+  ]
+ },
+ "uncovered_stages": [
+  "kernel_runs_not_repeated_by_verify: --verify reads the stored times and divergences; repeating the runs needs numpy and scipy (--recompute)",
+  "float_reproducibility_across_builds: values are recorded with the numpy and scipy versions named in the record; other builds may differ in late digits",
+  "rejected_steps_inferred: a step is read as rejected when a later right-hand-side call has an earlier time; the solver's own accepted-step list is not read",
+  "crossing_location: the crossing is the kernel's own non-terminal upcross event on its dense step interpolant; the grid interpolation is a coarse cross-check only",
+  "event_replay_reference: the event replay calls the kernel's combined_dynamics and face_fn with the gate held between located crossings; it is a reference readout, not a second kernel",
+  "floor_probe_coverage: the floors are the spread over the declared tolerance ladder and three other methods only",
+  "published_starts_only: cold, colder and hot from the kernel's own start functions; other starts are not tried",
+  "default_graph_only: the default cycle graph; --graph stays UNREPLAYED",
+  "receipt_keys: conv and pol are pack-side readouts, not receipt keys; no receipt key is added or read beyond mbcad.receipt.v0 readouts"
+ ]
+}

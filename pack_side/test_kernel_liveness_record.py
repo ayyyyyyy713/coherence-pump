@@ -259,7 +259,7 @@ class KernelSpotRerunTest(unittest.TestCase):
             self.assertEqual(row["status"], "unavailable")
             self.assertNotEqual(row["status"], "passed")
             self.assertEqual(row["kill_status"], "not-checked")
-            self.assertEqual(rec["summary"]["unavailable"], 1)
+            self.assertEqual(rec["summary"]["unavailable"], 2)
             self.assertEqual(rec["summary"]["passed"], 22)
 
     def test_audit_fails_c32_on_the_doctored_cold_holonomy_delta(self):

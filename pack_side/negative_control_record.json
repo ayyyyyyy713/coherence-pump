@@ -160,6 +160,13 @@
       "description": "relabel a below-floor cell (colder, theta_mid_shift, node_E) from noise to LIVE in the stored kernel liveness record",
       "mutation": "kernel_liveness_relabeled",
       "target": "pack_side/kernel_liveness_record.json"
+    },
+    {
+      "claim_id": "C33",
+      "control_sha256": "7ce716727ad74c1d5fe26c4d6c23ccd838289d40cc89fc4aab610c8c16d30133",
+      "description": "set the stored colder gap to 0 in the gate timing record",
+      "mutation": "gate_timing_gap_zeroed",
+      "target": "pack_side/gate_timing_record.json"
     }
   ],
   "format": "pack-side.negative-control-record.v0",
