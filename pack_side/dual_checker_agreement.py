@@ -11,8 +11,8 @@ identical nontrivial function bodies, and the files each checker opens during
 the same run. Agreement with shared code or shared inputs is a consistency
 check only. A row with one checker is single-checker and is not an agreement.
 
-This record covers C01-C30. C31, which runs this record, is listed separately
-and is not rerun inside itself.
+This record covers C01-C30 and C32. C31, which runs this record, is listed
+separately and is not rerun inside itself.
 
 python3 dual_checker_agreement.py [--json] [--verify]
 python3 dual_checker_agreement.py --record FILE [--json] [--verify]

@@ -50,6 +50,7 @@ HERE = Path(__file__).resolve().parent
 SELF_ID = "C28"
 NESTED_ENV = "PACK_SIDE_NEGATIVE_CONTROL_SELF_CHECK"
 LEDGER = "harness/136/ledger.csv"
+KERNEL = "coherence_pump.py"
 RECEIPTS = "pack_side/receipts_v0_recorded.jsonl"
 SPLIT = "{split}"
 
@@ -71,6 +72,7 @@ TARGETS = {
     "control_removed": "pack_side/negative_control_record.json",
     "mod3_cnf_balanced": "harness/136/instances/tseitin3-N8-s2-unbalanced.cnf",
     "dual_checker_independence_swapped": "pack_side/dual_checker_agreement.py",
+    "kernel_liveness_relabeled": "pack_side/kernel_liveness_record.json",
 }
 
 UNCOVERED_STAGES = (
@@ -361,6 +363,14 @@ def mutate(data: bytes, mutation: str, path: Path | None = None) -> bytes:
         elif mutation == "dual_checker_independence_swapped":
             before = b'    # The record is assembled from the rows above.\n'
             changed = _replace_once(data, before, b'    _by_id = {r["claim_id"]: r for r in rows}\n    _c01 = _by_id["C01"]\n    _c02 = _by_id["C02"]\n    for _r in (_c01, _c02):\n        for _side in ("first", "second"):\n            _inputs = [x for x in _r["analysis"][_side]["inputs"] if x != "harness/136/ledger.csv"]\n            if _r is _c01:\n                _inputs.append("harness/136/ledger.csv")\n            _r["analysis"][_side]["inputs"] = sorted(_inputs)\n        _r["sharing"] = sharing(repo, _r["analysis"]["first"], _r["analysis"]["second"])\n        _r.update(pair_result("passed", "passed", _r["sharing"]))\n    counts = record_counts(rows)\n' + before)
+        elif mutation == "kernel_liveness_relabeled":
+            obj = json.loads(data.decode("utf-8"))
+            cell = obj["starts"]["colder"]["switches"]["theta_mid_shift"]
+            if cell["measured_class"]["node_E"] != "noise":
+                raise ControlError("kernel liveness control cell is not a below-floor cell. No partial record.")
+            cell["measured_class"]["node_E"] = "LIVE"
+            cell["class"]["node_E"] = "LIVE"
+            changed = (json.dumps(obj, indent=1, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
         elif mutation == "control_removed":
             obj = json.loads(data.decode("utf-8"))
             obj["controls"] = [c for c in obj["controls"] if c.get("claim_id") != "C01"]
@@ -484,7 +494,7 @@ def run_row(repo: Path, exp: dict[str, Any], control: dict[str, Any] | None) -> 
 
 def source_digests(repo: Path) -> dict[str, str]:
     out: dict[str, str] = {}
-    paths = [repo / LEDGER]
+    paths = [repo / LEDGER, repo / KERNEL]
     paths.extend(sorted((repo / "harness" / "136" / "instances").glob("tseitin3-*.cnf")))
     paths.extend(p for p in (repo / "pack_side").rglob("*")
                  if p.is_file() and "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo"))
@@ -559,6 +569,7 @@ def build_report(repo: Path = HERE.parent, controls_path: Path | None = None) ->
             (copy / "harness" / "136" / "instances").mkdir()
             for cnf in sorted((repo / "harness" / "136" / "instances").glob("tseitin3-*.cnf")):
                 shutil.copy2(cnf, copy / "harness" / "136" / "instances" / cnf.name)
+            shutil.copy2(repo / KERNEL, copy / KERNEL)
             if controls_path.resolve() != (pack / "negative_control_record.json").resolve():
                 shutil.copy2(controls_path, copy / "pack_side" / "negative_control_record.json")
             workers = min(4, max(1, os.cpu_count() or 1), len(expectations))

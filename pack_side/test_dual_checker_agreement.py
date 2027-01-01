@@ -62,7 +62,7 @@ class TestDualCheckerAgreement(unittest.TestCase):
             (c["audit_rows_covered"], c["two_checker_rows"], c["single_checker_rows"],
              c["commentary_only_rows"], c["agreements"], c["consistency_checks"],
              c["independent_agreements"], c["disagreements"], c["failed_rows"]),
-            (30, 19, 2, 9, 19, 18, 1, 0, 0))
+            (31, 20, 2, 9, 20, 19, 1, 0, 0))
 
     def test_sharing_is_recorded_per_pair(self):
         for cid, r in self.rows.items():
@@ -219,12 +219,13 @@ class TestDualCheckerAgreement(unittest.TestCase):
     def test_swapped_independence_labels_are_rejected_by_verify_and_separate_verifier(self):
         (self.copy.parent / "harness").mkdir()
         shutil.copytree(REPO / "harness" / "136", self.copy.parent / "harness" / "136")
+        shutil.copy2(REPO / "coherence_pump.py", self.copy.parent / "coherence_pump.py")
         target = self.copy / "dual_checker_agreement.py"
         original = target.read_bytes()
         changed = nc.mutate(original, "dual_checker_independence_swapped", target)
         self.assertEqual(changed, vpc._nc_break(original, "dual_checker_independence_swapped"))
         # Limit this full-record test to the full run, keeping the C28 baseline
-        # unchanged, so the edited script still prints counts 18/1 with every
+        # unchanged, so the edited script still prints counts 19/1 with every
         # checker passing, as in the originally undetected swap.
         start = b'    _by_id = {r["claim_id"]: r for r in rows}\n'
         end = b'    # The record is assembled from the rows above.\n'
@@ -241,7 +242,7 @@ class TestDualCheckerAgreement(unittest.TestCase):
         self.assertTrue(rows["C01"]["sharing"]["shares_inputs"])
         self.assertEqual(rows["C02"]["status"], "independent-agreement")
         self.assertFalse(rows["C02"]["sharing"]["shares_inputs"])
-        self.assertEqual(altered["counts"]["consistency_checks"], 18)
+        self.assertEqual(altered["counts"]["consistency_checks"], 19)
         self.assertEqual(altered["counts"]["independent_agreements"], 1)
 
         verified = run(self.copy, "--json", "--verify")

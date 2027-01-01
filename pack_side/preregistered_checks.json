@@ -588,9 +588,9 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 22  stored rows: 22  matched rows: 22",
-              "recorded spec changes: 9  spec changes used: 0",
-              "goal fixed before run: 22/22",
+              "executable rows: 23  stored rows: 23  matched rows: 23",
+              "recorded spec changes: 12  spec changes used: 0",
+              "goal fixed before run: 23/23",
               "uncovered stages (7):",
               "verify: ok"
             ],
@@ -598,7 +598,7 @@
           }
         ]
       },
-      "expectation_sha256": "15335fe132fc296a20e9b5bc4363bc11d329b5d5dd6b50abc7044a9c83c48bd2",
+      "expectation_sha256": "0a58038b6aa57885654f3db9b0c4ac3f9ab6fdd6c6c1c733a212469d88c46bcf",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -616,8 +616,8 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "executable rows: 22  negative controls: 22  rejected: 22  accepted: 0",
-              "unchanged baselines accepted: 22/22",
+              "executable rows: 23  negative controls: 23  rejected: 23  accepted: 0",
+              "unchanged baselines accepted: 23/23",
               "unfinished or baseline failed: 0",
               "source files unchanged: True",
               "audit integrity is not theorem truth",
@@ -628,7 +628,7 @@
           }
         ]
       },
-      "expectation_sha256": "6586a14cc9732f79d23f91a91c6129e0665a41098ee089fd056b747d73076f3d",
+      "expectation_sha256": "1744fc11e3f721f22a1ddad72ddd45e91ec59773ed86a0fd05f6f0ceed13bb53",
       "generator_independent": true,
       "goal_fixed_before_run": true
     },
@@ -713,11 +713,11 @@
             "exit_code": 0,
             "file_sha256": null,
             "stdout_markers": [
-              "\"audit_rows_covered\": 30,",
-              "\"two_checker_rows\": 19",
+              "\"audit_rows_covered\": 31,",
+              "\"two_checker_rows\": 20",
               "\"single_checker_rows\": 2,",
               "\"commentary_only_rows\": 9,",
-              "\"consistency_checks\": 18,",
+              "\"consistency_checks\": 19,",
               "\"independent_agreements\": 1,",
               "\"disagreements\": 0,",
               "\"failed_rows\": 0,"
@@ -726,7 +726,41 @@
           }
         ]
       },
-      "expectation_sha256": "80e43e9276489c29d066bd2595b8e846038828a8747d1c6771722e6b5ae2d5eb",
+      "expectation_sha256": "a7d302a99f3f421bf90c7ec4ad7164f66360ae2b68d40766267c628b0a795d93",
+      "generator_independent": true,
+      "goal_fixed_before_run": true
+    },
+    {
+      "claim_id": "C32",
+      "expectation": {
+        "claim_id": "C32",
+        "file_checks": [],
+        "steps": [
+          {
+            "args": [
+              "kernel_liveness_record.py",
+              "--verify"
+            ],
+            "exit_code": 0,
+            "file_sha256": null,
+            "stdout_markers": [
+              "kernel liveness record (pack-side.kernel-liveness-record.v0)",
+              "floor colder: node_E 1.44e-01  mean_E 6.80e-04  ema 6.48e-04  replayed_gate_fraction 0.00e+00",
+              "cold holonomy: node_E 5.02e-01 LIVE  mean_E 3.94e-03 LIVE  replayed_gate_fraction 0.00e+00 zero",
+              "switch cells: 234  zero 53  noise 10  WEAK 34  LIVE 119  structural-zero 18",
+              "structural zeros: Z1, Z2, Z3, Z4",
+              "readers of theta[2]: clock_rate_2",
+              "gate reads: mean(E)",
+              "kernel RTOL 1e-05 below measured colder floor (ema) 6.48e-04: True (observation only)",
+              "rows closed: 0  bound: 100000",
+              "uncovered stages (8):",
+              "verify: ok"
+            ],
+            "stdout_sha256": null
+          }
+        ]
+      },
+      "expectation_sha256": "6efbb0db05c048fa1b847d201fa450d4806d9032659f67cea6559bce2159aa65",
       "generator_independent": true,
       "goal_fixed_before_run": true
     }
@@ -785,6 +819,24 @@
       "new_expectation_sha256": "6586a14cc9732f79d23f91a91c6129e0665a41098ee089fd056b747d73076f3d",
       "note": "C31 dual-checker agreement record added as the twenty-second executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.",
       "previous_expectation_sha256": "b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065"
+    },
+    {
+      "claim_id": "C27",
+      "new_expectation_sha256": "0a58038b6aa57885654f3db9b0c4ac3f9ab6fdd6c6c1c733a212469d88c46bcf",
+      "note": "C32 kernel switch liveness record added as the twenty-third executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "15335fe132fc296a20e9b5bc4363bc11d329b5d5dd6b50abc7044a9c83c48bd2"
+    },
+    {
+      "claim_id": "C28",
+      "new_expectation_sha256": "1744fc11e3f721f22a1ddad72ddd45e91ec59773ed86a0fd05f6f0ceed13bb53",
+      "note": "C32 kernel switch liveness record added as the twenty-third executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.",
+      "previous_expectation_sha256": "6586a14cc9732f79d23f91a91c6129e0665a41098ee089fd056b747d73076f3d"
+    },
+    {
+      "claim_id": "C31",
+      "new_expectation_sha256": "a7d302a99f3f421bf90c7ec4ad7164f66360ae2b68d40766267c628b0a795d93",
+      "note": "C32 kernel switch liveness record added as the twenty-third executable audit row; the stored C31 expectation is updated to the new agreement counts and records this spec change.",
+      "previous_expectation_sha256": "80e43e9276489c29d066bd2595b8e846038828a8747d1c6771722e6b5ae2d5eb"
     }
   ]
 }

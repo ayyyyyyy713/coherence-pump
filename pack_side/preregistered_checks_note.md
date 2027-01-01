@@ -6,21 +6,21 @@ Pack-side utility and commentary: `pack_side/preregistered_checks.py`, with the 
 
 **Cut.** The check does not rerun the executable row commands, close open rows, change the rule set or bound, or certify uncovered stages. Closed is never certified.
 
-**Stored expectations.** There are 22 executable audit rows: C01-C10 and C20-C31. Each stored row holds the claim id, the expected steps (arguments, exit code, stdout markers, and any declared stdout or file digest), any declared file checks, the SHA-256 of that expectation, `goal_fixed_before_run: true`, and `generator_independent: true`. The digest is the SHA-256 of the canonical JSON of the expectation. The stored file records 9 spec changes: adding C28 changed the counts in C27's own expectation, adding C29 and then C30 changed the counts in the expectations of C27 and C28, extending C01 with predicted closing bounds added a second command to C01, that extension changed the count of spec changes in C27's own expectation, and adding C31 changed the counts in the expectations of C27 and C28. Each stored expectation was updated from the previous digest named in its spec change to the new digest.
+**Stored expectations.** There are 23 executable audit rows: C01-C10 and C20-C32. Each stored row holds the claim id, the expected steps (arguments, exit code, stdout markers, and any declared stdout or file digest), any declared file checks, the SHA-256 of that expectation, `goal_fixed_before_run: true`, and `generator_independent: true`. The digest is the SHA-256 of the canonical JSON of the expectation. The stored file records 12 spec changes: adding C28 changed the counts in C27's own expectation, adding C29 and then C30 changed the counts in the expectations of C27 and C28, extending C01 with predicted closing bounds added a second command to C01, that extension changed the count of spec changes in C27's own expectation, adding C31 changed the counts in the expectations of C27 and C28, and adding C32 changed the counts in the expectations of C27, C28 and C31. Each stored expectation was updated from the previous digest named in its spec change to the new digest.
 
 | Item | Count |
 |---|---|
-| executable audit rows | 22 |
-| stored rows | 22 |
-| matched rows | 22 |
-| recorded spec changes | 9 |
-| goal fixed before run | 22/22 |
+| executable audit rows | 23 |
+| stored rows | 23 |
+| matched rows | 23 |
+| recorded spec changes | 12 |
+| goal fixed before run | 23/23 |
 
 C21 expects exit 0 on the emit step and exit 1 on the verify step. Every other executable row expects exit 0. C05 also stores the declared file digest of the six recorded receipts.
 
-**Fail closed.** The check fails closed if the stored expectation digest does not match the stored expectation, if an executable row has no stored expectation, if a stored row is not an executable audit row, if `goal_fixed_before_run` is not true, or if the live expectation changed and no recorded spec change names both the stored digest and the new digest. A recorded spec change is accepted only when it names the claim id, the previous digest, the new digest, and a non-empty note. The stored file records the nine spec changes for C01, C27 and C28 described above; because the stored expectations already hold the new digests, those changes are not needed again at run time.
+**Fail closed.** The check fails closed if the stored expectation digest does not match the stored expectation, if an executable row has no stored expectation, if a stored row is not an executable audit row, if `goal_fixed_before_run` is not true, or if the live expectation changed and no recorded spec change names both the stored digest and the new digest. A recorded spec change is accepted only when it names the claim id, the previous digest, the new digest, and a non-empty note. The stored file records the twelve spec changes for C01, C27, C28 and C31 described above; because the stored expectations already hold the new digests, those changes are not needed again at run time.
 
-**Verdict.** All 22 executable audit rows have a stored expected exit code and markers with a digest of that expectation. The live expectation matches the stored expectation on 22/22 rows, and each row records that the checked goal was fixed before the run.
+**Verdict.** All 23 executable audit rows have a stored expected exit code and markers with a digest of that expectation. The live expectation matches the stored expectation on 23/23 rows, and each row records that the checked goal was fixed before the run.
 
 **Separate check.** `pack_side/verify_pack_computations.py` reads the claim registry with its own standard-library AST reader, recomputes each expectation digest, and compares the result with the JSON printed by `preregistered_checks.py` (section `preregistered`, claim C27). It imports none of the target scripts. Agreement is internal consistency.
 

@@ -58,6 +58,7 @@ SKIPPED = "skipped-unverified"
 NOT_YET_FALSIFIED = "not-yet-falsified"
 FALSIFIED = "falsified"
 NOT_CHECKED = "not-checked"
+UNAVAILABLE = "unavailable"
 
 # Human review is recorded per claim as a bool and written as "yes" / "no".
 # "no" means no recorded human line-by-line review of the underlying proof,
@@ -110,6 +111,7 @@ PROFILES: dict[str, tuple[str, str]] = {
     "C29": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C30": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
     "C31": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
+    "C32": (SEPARATE_VERIFIER, CLAIM_OUTPUT),
 }
 
 TRUSTED_BASE: tuple[str, ...] = (
@@ -845,10 +847,10 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         "C27",
         "pack_side/preregistered_checks_note.md",
-        "Pre-registered checks of the executable audit rows: 22 executable rows "
+        "Pre-registered checks of the executable audit rows: 23 executable rows "
         "each have a stored expected exit code and markers with a digest of that "
-        "expectation; the live expectation matches the stored expectation on 22/22 "
-        "rows, 9 spec changes are recorded, and each row records that the checked "
+        "expectation; the live expectation matches the stored expectation on 23/23 "
+        "rows, 12 spec changes are recorded, and each row records that the checked "
         "goal was fixed before the run; 7 uncovered stages are listed beside the verdict.",
         EXECUTABLE,
         (
@@ -856,9 +858,9 @@ CLAIMS: tuple[Claim, ...] = (
                 ("preregistered_checks.py", "--verify"),
                 0,
                 (
-                    "executable rows: 22  stored rows: 22  matched rows: 22",
-                    "recorded spec changes: 9  spec changes used: 0",
-                    "goal fixed before run: 22/22",
+                    "executable rows: 23  stored rows: 23  matched rows: 23",
+                    "recorded spec changes: 12  spec changes used: 0",
+                    "goal fixed before run: 23/23",
                     "uncovered stages (7):",
                     "verify: ok",
                 ),
@@ -873,9 +875,9 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         "C28",
         "pack_side/negative_control_record_note.md",
-        "Negative-control record for the executable audit rows: 22 executable rows "
-        "each have one negative control run in a temporary copy, 22/22 unchanged "
-        "baselines are accepted and 22/22 negative controls are rejected; audit "
+        "Negative-control record for the executable audit rows: 23 executable rows "
+        "each have one negative control run in a temporary copy, 23/23 unchanged "
+        "baselines are accepted and 23/23 negative controls are rejected; audit "
         "integrity is not theorem truth; 9 uncovered stages are listed beside the verdict.",
         EXECUTABLE,
         (
@@ -883,8 +885,8 @@ CLAIMS: tuple[Claim, ...] = (
                 ("negative_control_record.py", "--verify"),
                 0,
                 (
-                    "executable rows: 22  negative controls: 22  rejected: 22  accepted: 0",
-                    "unchanged baselines accepted: 22/22",
+                    "executable rows: 23  negative controls: 23  rejected: 23  accepted: 0",
+                    "unchanged baselines accepted: 23/23",
                     "unfinished or baseline failed: 0",
                     "source files unchanged: True",
                     "audit integrity is not theorem truth",
@@ -963,18 +965,18 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         "C31",
         "pack_side/dual_checker_agreement_note.md",
-        'Dual-checker agreement record over C01-C30: 19 two-checker rows agree with both checkers passing, of which 18 are consistency checks only because the checkers share code or inputs and 1 (C01) is independent only in code files and input files; C01 second checker runs residual_dual_order.py and compares against that output (second_checker_compares_with_first_output = true), and both C01 checkers hold their own copies of the same examples; 0 disagreements; 3 pairs share code and 18 pairs share inputs; 2 single-checker rows are not counted as agreements; 9 commentary-only rows have no checker; a disagreement is a failed row and nothing is repaired; 8 uncovered stages are listed beside the verdict.',
+        'Dual-checker agreement record over C01-C30 and C32: 20 two-checker rows agree with both checkers passing, of which 19 are consistency checks only because the checkers share code or inputs and 1 (C01) is independent only in code files and input files; C01 second checker runs residual_dual_order.py and compares against that output (second_checker_compares_with_first_output = true), and both C01 checkers hold their own copies of the same examples; 0 disagreements; 3 pairs share code and 19 pairs share inputs; 2 single-checker rows are not counted as agreements; 9 commentary-only rows have no checker; a disagreement is a failed row and nothing is repaired; 8 uncovered stages are listed beside the verdict.',
         EXECUTABLE,
         (
             Step(
                 ("dual_checker_agreement.py", "--json", "--verify"),
                 0,
                 (
-                    '"audit_rows_covered": 30,',
-                    '"two_checker_rows": 19',
+                    '"audit_rows_covered": 31,',
+                    '"two_checker_rows": 20',
                     '"single_checker_rows": 2,',
                     '"commentary_only_rows": 9,',
-                    '"consistency_checks": 18,',
+                    '"consistency_checks": 19,',
                     '"independent_agreements": 1,',
                     '"disagreements": 0,',
                     '"failed_rows": 0,',
@@ -984,6 +986,36 @@ CLAIMS: tuple[Claim, ...] = (
         kill_condition=(
             "falsified if python3 dual_checker_agreement.py --json --verify: exit code "
             "is not 0, the command cannot run, stdout lacks any of the 8 expected "
+            "marker(s); otherwise not-yet-falsified"
+        ),
+    ),
+    Claim(
+        "C32",
+        "pack_side/kernel_liveness_record_note.md",
+        'Kernel switch liveness record: the frozen kernel is run read-only from the 3 published starts; the noise floor of each start is measured over 8 floor probes (colder: node_E 1.44e-01, mean_E 6.80e-04); 13 switches give 234 cells: zero 53, noise 10, WEAK 34, LIVE 119, structural-zero 18; holonomy off moves per-node energy by 5.02e-01 (LIVE from cold and hot, WEAK from colder) while its direct term moves mean(E) by exactly 0; 4 structural zeros (Z1-Z4) are never promoted; the kernel RTOL 1e-05 sits below the measured colder floor, recorded as an observation only; every row stays open; 8 uncovered stages are listed beside the verdict.',
+        EXECUTABLE,
+        (
+            Step(
+                ("kernel_liveness_record.py", "--verify"),
+                0,
+                (
+                    'kernel liveness record (pack-side.kernel-liveness-record.v0)',
+                    'floor colder: node_E 1.44e-01  mean_E 6.80e-04  ema 6.48e-04  replayed_gate_fraction 0.00e+00',
+                    'cold holonomy: node_E 5.02e-01 LIVE  mean_E 3.94e-03 LIVE  replayed_gate_fraction 0.00e+00 zero',
+                    'switch cells: 234  zero 53  noise 10  WEAK 34  LIVE 119  structural-zero 18',
+                    'structural zeros: Z1, Z2, Z3, Z4',
+                    'readers of theta[2]: clock_rate_2',
+                    'gate reads: mean(E)',
+                    'kernel RTOL 1e-05 below measured colder floor (ema) 6.48e-04: True (observation only)',
+                    'rows closed: 0  bound: 100000',
+                    'uncovered stages (8):',
+                    'verify: ok',
+                ),
+            ),
+        ),
+        kill_condition=(
+            "falsified if python3 kernel_liveness_record.py --verify: exit code "
+            "is not 0, the command cannot run, stdout lacks any of the 11 expected "
             "marker(s); otherwise not-yet-falsified"
         ),
     ),
@@ -1098,6 +1130,32 @@ def normalize_stdout(text: str, repo: Path) -> str:
 _DUAL_CAPTURE: ContextVar[dict[str, Any] | None] = ContextVar("dual_capture", default=None)
 
 
+def _kernel_liveness_spot(repo: Path) -> dict[str, Any]:
+    """Rerun the C32 spot set on the kernel through kernel_liveness_record.py.
+
+    Exit 0 with the ok marker: passed. Exit 2 with the unavailable marker
+    (numpy or scipy missing): unavailable, not a pass. Anything else: failed.
+    """
+    args = ["kernel_liveness_record.py", "--spot-rerun"]
+    command = "python3 " + " ".join(args)
+    try:
+        proc = _run(args, repo / "pack_side")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"command": command, "exit_code": None, "status": "failed",
+                "problems": [f"could not run ({type(exc).__name__})"]}
+    out = proc.stdout
+    if proc.returncode == 0 and "spot rerun: ok" in out:
+        status, problems = PASSED, []
+    elif proc.returncode == 2 and "spot rerun: unavailable" in out and "not a pass" in out:
+        status, problems = UNAVAILABLE, []
+    else:
+        status = "failed"
+        problems = [f"exit {proc.returncode}"] + [
+            line for line in out.splitlines() if line.startswith("problem: ") or "FAILED" in line
+        ][:12]
+    return {"command": command, "exit_code": proc.returncode, "status": status, "problems": problems}
+
+
 def _check_step(step: Step, cwd: Path, split: Path, problems: list[str]) -> dict[str, Any]:
     args = [a.replace("{split}", str(split)) for a in step.args]
     try:
@@ -1198,6 +1256,7 @@ SEPARATE_PACK_CLAIMS = {
     "C29": "open-row-quotient",
     "C30": "mod3-tseitin-gf3",
     "C31": "dual-checker-agreement",
+    "C32": "kernel-liveness",
 }
 
 
@@ -1304,6 +1363,19 @@ def audit(
                 row["problems"] = list(row["problems"]) + [
                     "separate verifier: " + p for p in (res["problems"] or ["no check ran"])
                 ]
+    for row in rows:
+        if row["claim_id"] == "C32":
+            spot = _kernel_liveness_spot(repo)
+            row["kernel_spot_rerun"] = spot
+            if spot["status"] == "failed":
+                row["status"] = FAILED
+                row["kill_status"] = FALSIFIED
+                row["problems"] = list(row["problems"]) + ["kernel spot rerun: " + x for x in spot["problems"]]
+            elif spot["status"] == UNAVAILABLE and row["status"] == PASSED:
+                # numpy or scipy is missing: the stored deltas were not rerun on the
+                # kernel, so C32 is reported as unavailable, never as passed.
+                row["status"] = UNAVAILABLE
+                row["kill_status"] = NOT_CHECKED
     for row, c in zip(rows, claims):
         checked_by, reaches = profiles[c.claim_id]
         anchors_checked = len(statement_rows[row["claim_id"]]["anchors"])
@@ -1331,6 +1403,7 @@ def audit(
                 "profile: executable-recheck compared no output marker or digest at run time (empty check)"
             ]
     summary = {
+        "unavailable": sum(r["status"] == UNAVAILABLE for r in rows),
         "claims": len(rows),
         "executable_recheck": sum(r["kind"] == EXECUTABLE for r in rows),
         "passed": sum(r["status"] == PASSED for r in rows),
@@ -1375,7 +1448,7 @@ def format_audit(record: dict[str, Any]) -> str:
         f"claim_recheck_audit ({record['format']}; pack-side; internal consistency only)",
         f"ok: {record['ok']}",
         f"claims: {s['claims']}  executable-recheck: {s['executable_recheck']}  "
-        f"passed: {s['passed']}  failed: {s['failed']}  "
+        f"passed: {s['passed']}  failed: {s['failed']}  unavailable: {s['unavailable']}  "
         f"commentary-only: {s['commentary_only']}  skipped-unverified: {s['skipped_unverified']}",
         f"human-reviewed: yes {s['human_reviewed_yes']}  no {s['human_reviewed_no']}",
         f"kill-condition status: not-yet-falsified {s['not_yet_falsified']}  "

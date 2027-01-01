@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import importlib.util
 import io
 import json
 import os
@@ -19,6 +20,13 @@ import unittest
 from pathlib import Path
 
 import claim_recheck_audit as cra
+
+# The C32 kernel spot rerun needs numpy and scipy. Without them C32 is
+# reported as unavailable (not a pass), with kill status not-checked.
+HAVE_SCIPY = all(importlib.util.find_spec(m) is not None for m in ("numpy", "scipy"))
+SPOT_PASSED = 23 if HAVE_SCIPY else 22
+SPOT_UNAVAILABLE = 0 if HAVE_SCIPY else 1
+SPOT_NOT_CHECKED = 9 if HAVE_SCIPY else 10
 
 HERE = Path(__file__).resolve().parent
 TABLE = HERE / "claim_recheck_audit.md"
@@ -40,7 +48,7 @@ class TestTableParity(unittest.TestCase):
         self.assertEqual(len(reg), len(set(reg)))
         self.assertEqual(len(tab), len(set(tab)))
         self.assertEqual(sorted(reg), sorted(tab))
-        self.assertEqual(len(reg), 31)
+        self.assertEqual(len(reg), 32)
 
     def test_rows_match_registry(self):
         by_id = {r[0]: r for r in _table_rows()}
@@ -97,14 +105,15 @@ class TestLiveRun(unittest.TestCase):
         self.assertTrue(r["ok"])
         self.assertEqual(r["format"], cra.FORMAT)
         self.assertEqual(r["summary"], {
-            "claims": 31, "executable_recheck": 22, "passed": 22, "failed": 0,
+            "unavailable": SPOT_UNAVAILABLE,
+            "claims": 32, "executable_recheck": 23, "passed": SPOT_PASSED, "failed": 0,
             "commentary_only": 9, "skipped_unverified": 9,
-            "human_reviewed_yes": 0, "human_reviewed_no": 31,
-            "not_yet_falsified": 22, "falsified": 0, "kill_not_checked": 9,
-            "statement_anchored": 31, "statement_drift": 0,
-            "checked_by": {"self-replay": 0, "separate-verifier": 22, "none": 9},
-            "reaches": {"claim-output": 20, "source-note": 2, "repo-note-only": 9},
-            "executable_non_empty": 22, "executable_empty": 0})
+            "human_reviewed_yes": 0, "human_reviewed_no": 32,
+            "not_yet_falsified": SPOT_PASSED, "falsified": 0, "kill_not_checked": SPOT_NOT_CHECKED,
+            "statement_anchored": 32, "statement_drift": 0,
+            "checked_by": {"self-replay": 0, "separate-verifier": 23, "none": 9},
+            "reaches": {"claim-output": 21, "source-note": 2, "repo-note-only": 9},
+            "executable_non_empty": 23, "executable_empty": 0})
         self.assertEqual(r["audit_sha256"], cra.audit_digest(r))
 
     def test_repeat_runs_byte_identical(self):
@@ -284,7 +293,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
         self.assertEqual(diffs, ["C01"])
         rec = cra.audit(changed)
         self.assertEqual(rec["summary"]["human_reviewed_yes"], 1)
-        self.assertEqual(rec["summary"]["human_reviewed_no"], 30)
+        self.assertEqual(rec["summary"]["human_reviewed_no"], 31)
         row = next(r for r in rec["claims"] if r["claim_id"] == "C01")
         self.assertEqual(row["human_reviewed"], "yes")
 
@@ -295,7 +304,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
 
     def test_record_human_reviewed_values_and_counts(self):
         r = self.record
-        self.assertEqual(len(r["claims"]), 31)
+        self.assertEqual(len(r["claims"]), 32)
         for row in r["claims"]:
             self.assertIn(row["human_reviewed"], ("yes", "no"))
         self.assertEqual(
@@ -306,7 +315,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
             r["summary"]["human_reviewed_no"],
             sum(row["human_reviewed"] == "no" for row in r["claims"]),
         )
-        self.assertEqual(r["summary"]["human_reviewed_yes"] + r["summary"]["human_reviewed_no"], 31)
+        self.assertEqual(r["summary"]["human_reviewed_yes"] + r["summary"]["human_reviewed_no"], 32)
         self.assertEqual(r["summary"]["human_reviewed_yes"], 0)
 
     def test_trusted_base_and_known_holes_present(self):
@@ -345,7 +354,7 @@ class TestHumanReviewedAndBoundary(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(cra.main([]), 0)
         text = out.getvalue()
-        self.assertIn("human-reviewed: yes 0  no 31", text)
+        self.assertIn("human-reviewed: yes 0  no 32", text)
         self.assertIn("trusted base:", text)
         self.assertIn("known holes:", text)
         self.assertIn("human-reviewed=no", text)
@@ -447,7 +456,7 @@ class TestKillConditions(unittest.TestCase):
 
     def test_every_row_has_non_empty_kill_condition_matching_registry(self):
         by_id = {r[0]: r for r in _table_rows()}
-        self.assertEqual(len(by_id), 31)
+        self.assertEqual(len(by_id), 32)
         for c in cra.CLAIMS:
             self.assertIsInstance(c.kill_condition, str, c.claim_id)
             self.assertTrue(c.kill_condition.strip(), c.claim_id)
@@ -480,18 +489,21 @@ class TestKillConditions(unittest.TestCase):
             self.assertEqual(cra.main(["--json"]), 0)
         rec = json.loads(out.getvalue())
         by_id = {c.claim_id: c for c in cra.CLAIMS}
-        self.assertEqual(len(rec["claims"]), 31)
+        self.assertEqual(len(rec["claims"]), 32)
         for row in rec["claims"]:
             self.assertEqual(row["kill_condition"], by_id[row["claim_id"]].kill_condition)
             if row["kind"] == cra.COMMENTARY:
                 self.assertEqual(row["kill_status"], "not-checked")
+            elif row["claim_id"] == "C32" and not HAVE_SCIPY:
+                self.assertEqual(row["kill_status"], "not-checked")
+                self.assertEqual(row["status"], "unavailable")
             else:
                 self.assertEqual(row["kill_status"], "not-yet-falsified")
-        self.assertEqual(rec["summary"]["not_yet_falsified"], 22)
+        self.assertEqual(rec["summary"]["not_yet_falsified"], SPOT_PASSED)
         self.assertEqual(rec["summary"]["falsified"], 0)
-        self.assertEqual(rec["summary"]["kill_not_checked"], 9)
+        self.assertEqual(rec["summary"]["kill_not_checked"], SPOT_NOT_CHECKED)
         self.assertEqual(rec["summary"]["human_reviewed_yes"], 0)
-        self.assertEqual(rec["summary"]["human_reviewed_no"], 31)
+        self.assertEqual(rec["summary"]["human_reviewed_no"], 32)
 
     def test_failed_row_is_falsified(self):
         step = dataclasses.replace(_claim("C01").steps[0], exit_code=3)
@@ -499,7 +511,7 @@ class TestKillConditions(unittest.TestCase):
         row = next(r for r in rec["claims"] if r["claim_id"] == "C01")
         self.assertEqual(row["kill_status"], "falsified")
         self.assertEqual(rec["summary"]["falsified"], 1)
-        self.assertEqual(rec["summary"]["not_yet_falsified"], 21)
+        self.assertEqual(rec["summary"]["not_yet_falsified"], SPOT_PASSED - 1)
 
     def test_audit_sha256_changes_if_kill_condition_changes(self):
         base = cra.audit()["audit_sha256"]
@@ -515,7 +527,8 @@ class TestKillConditions(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(cra.main([]), 0)
         text = out.getvalue()
-        self.assertIn("kill-condition status: not-yet-falsified 22  falsified 0  not-checked 9", text)
+        self.assertIn("kill-condition status: not-yet-falsified %d  falsified 0  not-checked %d"
+                      % (SPOT_PASSED, SPOT_NOT_CHECKED), text)
         self.assertIn("kill=not-yet-falsified", text)
         self.assertIn("kill=not-checked", text)
 

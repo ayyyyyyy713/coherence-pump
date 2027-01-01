@@ -66,11 +66,11 @@ class NegativeControlRecordTest(unittest.TestCase):
         self.assertEqual(self.first.returncode, 0, self.first.stderr)
         r = self.rec
         self.assertTrue(r["ok"])
-        ids = ["C%02d" % i for i in list(range(1, 11)) + list(range(20, 32))]
+        ids = ["C%02d" % i for i in list(range(1, 11)) + list(range(20, 33))]
         self.assertEqual([x["claim_id"] for x in r["rows"]], ids)
-        self.assertEqual(r["executable_rows"], 22)
-        self.assertEqual(r["baseline_accepted_rows"], 22)
-        self.assertEqual(r["rejected_controls"], 22)
+        self.assertEqual(r["executable_rows"], 23)
+        self.assertEqual(r["baseline_accepted_rows"], 23)
+        self.assertEqual(r["rejected_controls"], 23)
         self.assertEqual(r["accepted_controls"], 0)
         self.assertEqual(r["unfinished_or_baseline_failed"], 0)
         self.assertEqual(r["commentary_only_rows"], 9)
@@ -94,7 +94,7 @@ class NegativeControlRecordTest(unittest.TestCase):
     def test_coverage_only(self):
         proc = run(["--check-controls", "--verify"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("control coverage: 22/22", proc.stdout)
+        self.assertIn("control coverage: 23/23", proc.stdout)
 
     def test_missing_control_fails_closed(self):
         path = self.manifest(lambda d: d.__setitem__(
@@ -179,7 +179,7 @@ class NegativeControlRecordTest(unittest.TestCase):
 
     def test_note_status_and_uncovered(self):
         text = NOTE.read_text(encoding="utf-8")
-        self.assertIn("22/22", text)
+        self.assertIn("23/23", text)
         self.assertIn("Audit integrity is not theorem truth", text)
         for stage in self.rec["uncovered_stages"]:
             self.assertIn(stage["stage"], text)

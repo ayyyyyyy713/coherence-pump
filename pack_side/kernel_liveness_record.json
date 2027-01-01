@@ -1,0 +1,1991 @@
+{
+ "bound": 100000,
+ "environment": {
+  "numpy": "2.5.5",
+  "python": "3.13",
+  "scipy": "1.18.1"
+ },
+ "format": "pack-side.kernel-liveness-record.v0",
+ "kernel": {
+  "ATOL": 1e-06,
+  "GATE_OFF": 0.42,
+  "GATE_ON": 0.55,
+  "LIVE_WEAK": 0.0001,
+  "N": 56,
+  "RTOL": 1e-05,
+  "path": "coherence_pump.py",
+  "sha256": "16720d493722fd7d6ae36c3bbc4ae10049063d9f94b0710c6e5a73201fe6cf3f"
+ },
+ "observation": {
+  "colder_floor_ema": 0.0006478895,
+  "colder_rk45_rtol_1e-8_ema": 0.0001663761,
+  "kernel_LIVE_WEAK": 0.0001,
+  "kernel_RTOL": 1e-05,
+  "kernel_RTOL_below_colder_floor": true,
+  "statement": "the kernel's fixed RTOL sits below the measured floor; recorded as an observation only, the constants and gate semantics are owner calls"
+ },
+ "read_drive_map": {
+  "readers": {
+   "E": [
+    "clock_rate_0",
+    "clock_rate_1",
+    "clock_rate_2",
+    "holonomy",
+    "load",
+    "ness",
+    "seed"
+   ],
+   "gate": [
+    "holonomy"
+   ],
+   "mean(E)": [
+    "gate"
+   ],
+   "theta[0]": [
+    "clock_rate_1"
+   ],
+   "theta[1]": [
+    "clock_rate_1",
+    "clock_rate_2",
+    "holonomy"
+   ],
+   "theta[2]": [
+    "clock_rate_2"
+   ]
+  },
+  "terms": [
+   {
+    "drives": [
+     "E"
+    ],
+    "function": "face_ness",
+    "reads": [
+     "E"
+    ],
+    "term": "ness"
+   },
+   {
+    "drives": [
+     "E"
+    ],
+    "function": "face_seed",
+    "reads": [
+     "E"
+    ],
+    "term": "seed"
+   },
+   {
+    "drives": [
+     "E"
+    ],
+    "function": "face_load",
+    "reads": [
+     "E"
+    ],
+    "term": "load"
+   },
+   {
+    "drives": [
+     "E"
+    ],
+    "function": "face_holonomy",
+    "reads": [
+     "E",
+     "gate",
+     "theta[1]"
+    ],
+    "term": "holonomy"
+   },
+   {
+    "drives": [
+     "theta[0]"
+    ],
+    "function": "dtheta_dt",
+    "reads": [
+     "E"
+    ],
+    "term": "clock_rate_0"
+   },
+   {
+    "drives": [
+     "theta[1]"
+    ],
+    "function": "dtheta_dt",
+    "reads": [
+     "E",
+     "theta[0]",
+     "theta[1]"
+    ],
+    "term": "clock_rate_1"
+   },
+   {
+    "drives": [
+     "theta[2]"
+    ],
+    "function": "dtheta_dt",
+    "reads": [
+     "E",
+     "theta[1]",
+     "theta[2]"
+    ],
+    "term": "clock_rate_2"
+   },
+   {
+    "drives": [
+     "gate"
+    ],
+    "function": "HysteresisGate.__call__",
+    "reads": [
+     "mean(E)"
+    ],
+    "term": "gate"
+   }
+  ]
+ },
+ "rows_closed": 0,
+ "rule": {
+  "classes": [
+   "zero",
+   "noise",
+   "WEAK",
+   "LIVE"
+  ],
+  "floor_probes": [
+   [
+    "RK45",
+    2e-05,
+    2e-06
+   ],
+   [
+    "RK45",
+    5e-06,
+    5e-07
+   ],
+   [
+    "RK45",
+    1e-06,
+    1e-07
+   ],
+   [
+    "RK45",
+    1e-07,
+    1e-08
+   ],
+   [
+    "RK45",
+    1e-08,
+    1e-10
+   ],
+   [
+    "DOP853",
+    null,
+    null
+   ],
+   [
+    "Radau",
+    null,
+    null
+   ],
+   [
+    "LSODA",
+    null,
+    null
+   ]
+  ],
+  "margin": 10.0,
+  "observables": [
+   "node_E",
+   "mean_E",
+   "ema",
+   "load_E",
+   "contain_E",
+   "gate_frac_on"
+  ],
+  "starts": [
+   "cold",
+   "colder",
+   "hot"
+  ],
+  "statement": "floor = largest change of the observable across the floor probes; zero if delta is exactly 0; noise if delta <= floor; WEAK if floor < delta <= max(LIVE_WEAK, margin*floor); LIVE above; a cell covered by a structural zero is reported as structural-zero whatever it measures, and its measured class is kept beside it"
+ },
+ "starts": {
+  "cold": {
+   "aux": {
+    "holonomy_linear_uniform": {
+     "class": {
+      "contain_E": "zero",
+      "ema": "structural-zero",
+      "gate_frac_on": "structural-zero",
+      "load_E": "zero",
+      "mean_E": "structural-zero",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.0,
+      "ema": 1.127456e-07,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 2.110077e-07,
+      "node_E": 0.1386834
+     },
+     "description": "KAPPA_H set to 0, on a base with GAMMA_N 0 and empty load and seed masks",
+     "floor": {
+      "contain_E": 0.0,
+      "ema": 3.22485e-08,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 7.735027e-08,
+      "node_E": 2.614084e-05
+     },
+     "measured_class": {
+      "contain_E": "zero",
+      "ema": "WEAK",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "WEAK",
+      "node_E": "LIVE"
+     }
+    }
+   },
+   "base": {
+    "gate_frac_on": 1.0,
+    "gate_open_at_start": true,
+    "holonomy_direct_mean_rate_max": 9.912706e-19,
+    "min_mean_E_after_first_open": 0.5586958,
+    "upcross": []
+   },
+   "floor": {
+    "contain_E": 1.120555e-05,
+    "ema": 1.601322e-06,
+    "gate_frac_on": 0.0,
+    "load_E": 5.56918e-05,
+    "mean_E": 1.922616e-06,
+    "node_E": 0.0001008873
+   },
+   "ladder": [
+    {
+     "atol": 2e-06,
+     "delta": {
+      "contain_E": 1.120555e-05,
+      "ema": 1.601322e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 5.56918e-05,
+      "mean_E": 1.922616e-06,
+      "node_E": 9.991305e-05
+     },
+     "method": "RK45",
+     "rtol": 2e-05
+    },
+    {
+     "atol": 5e-07,
+     "delta": {
+      "contain_E": 7.914986e-06,
+      "ema": 8.160907e-07,
+      "gate_frac_on": 0.0,
+      "load_E": 3.210282e-05,
+      "mean_E": 9.882763e-07,
+      "node_E": 5.843923e-05
+     },
+     "method": "RK45",
+     "rtol": 5e-06
+    },
+    {
+     "atol": 1e-07,
+     "delta": {
+      "contain_E": 8.350772e-06,
+      "ema": 1.323011e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.73974e-05,
+      "mean_E": 1.460135e-06,
+      "node_E": 6.035309e-05
+     },
+     "method": "RK45",
+     "rtol": 1e-06
+    },
+    {
+     "atol": 1e-08,
+     "delta": {
+      "contain_E": 8.627946e-06,
+      "ema": 1.383229e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.794478e-05,
+      "mean_E": 1.520748e-06,
+      "node_E": 6.292647e-05
+     },
+     "method": "RK45",
+     "rtol": 1e-07
+    },
+    {
+     "atol": 1e-10,
+     "delta": {
+      "contain_E": 8.659881e-06,
+      "ema": 1.388973e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.792593e-05,
+      "mean_E": 1.525777e-06,
+      "node_E": 6.301686e-05
+     },
+     "method": "RK45",
+     "rtol": 1e-08
+    },
+    {
+     "atol": null,
+     "delta": {
+      "contain_E": 8.872699e-06,
+      "ema": 1.401896e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.986945e-05,
+      "mean_E": 1.573911e-06,
+      "node_E": 0.0001008873
+     },
+     "method": "DOP853",
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "delta": {
+      "contain_E": 8.629006e-06,
+      "ema": 1.38254e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.830233e-05,
+      "mean_E": 1.519569e-06,
+      "node_E": 6.29127e-05
+     },
+     "method": "Radau",
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "delta": {
+      "contain_E": 8.668287e-06,
+      "ema": 1.379009e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.826432e-05,
+      "mean_E": 1.526281e-06,
+      "node_E": 6.103132e-05
+     },
+     "method": "LSODA",
+     "rtol": null
+    }
+   ],
+   "switches": {
+    "clock_coupling": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.08731387,
+      "ema": 0.004568381,
+      "gate_frac_on": 0.0,
+      "load_E": 0.1548144,
+      "mean_E": 0.005072977,
+      "node_E": 0.8596477
+     },
+     "description": "KAPPA_TH set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "gate_close_branch": {
+     "class": {
+      "contain_E": "zero",
+      "ema": "zero",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "zero",
+      "node_E": "zero"
+     },
+     "delta": {
+      "contain_E": 0.0,
+      "ema": 0.0,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 0.0,
+      "node_E": 0.0
+     },
+     "description": "GATE_OFF set to -inf (close branch removed)",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "zero",
+      "ema": "zero",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "zero",
+      "node_E": "zero"
+     },
+     "upcross_off": []
+    },
+    "gate_held_closed": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.04951334,
+      "ema": 0.003571852,
+      "gate_frac_on": 1.0,
+      "load_E": 0.1100084,
+      "mean_E": 0.003937825,
+      "node_E": 0.5021205
+     },
+     "description": "gate replaced by a gate held closed",
+     "gate_frac_on_off": 0.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "gate_held_open": {
+     "class": {
+      "contain_E": "zero",
+      "ema": "zero",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "zero",
+      "node_E": "zero"
+     },
+     "delta": {
+      "contain_E": 0.0,
+      "ema": 0.0,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 0.0,
+      "node_E": 0.0
+     },
+     "description": "gate replaced by a gate held open",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "zero",
+      "ema": "zero",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "zero",
+      "node_E": "zero"
+     },
+     "upcross_off": []
+    },
+    "holonomy": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.04951334,
+      "ema": 0.003571852,
+      "gate_frac_on": 0.0,
+      "load_E": 0.1100084,
+      "mean_E": 0.003937825,
+      "node_E": 0.5021205
+     },
+     "description": "KAPPA_H set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "load": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.05913711,
+      "ema": 0.06384696,
+      "gate_frac_on": 0.0,
+      "load_E": 0.7230514,
+      "mean_E": 0.06469581,
+      "node_E": 1.234932
+     },
+     "description": "KAPPA_L set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "ness": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.1489988,
+      "ema": 0.3066654,
+      "gate_frac_on": 0.0,
+      "load_E": 0.121419,
+      "mean_E": 0.3074729,
+      "node_E": 1.191275
+     },
+     "description": "KAPPA_N and GAMMA_N set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "ness_nonlinear": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.03534222,
+      "ema": 0.01079403,
+      "gate_frac_on": 0.0,
+      "load_E": 0.04175764,
+      "mean_E": 0.0108994,
+      "node_E": 0.3040498
+     },
+     "description": "GAMMA_N set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "seed": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.116209,
+      "ema": 0.02443141,
+      "gate_frac_on": 0.0,
+      "load_E": 0.06501528,
+      "mean_E": 0.02493359,
+      "node_E": 0.447047
+     },
+     "description": "KAPPA_S set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "thesis_deferred": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.04951301,
+      "ema": 0.003572192,
+      "gate_frac_on": 0.0,
+      "load_E": 0.1100073,
+      "mean_E": 0.003938325,
+      "node_E": 0.5021212
+     },
+     "description": "DEFERRED (energy sheet only) instead of LIVE",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "theta_fast_shift": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.01876502,
+      "ema": 0.0007668994,
+      "gate_frac_on": 0.0,
+      "load_E": 0.03447094,
+      "mean_E": 0.0009409983,
+      "node_E": 0.1856464
+     },
+     "description": "theta[0] start shifted by +0.5",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "theta_mid_shift": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.004836016,
+      "ema": 0.0001271276,
+      "gate_frac_on": 0.0,
+      "load_E": 0.008605233,
+      "mean_E": 0.0001330643,
+      "node_E": 0.04640983
+     },
+     "description": "theta[1] start shifted by +0.5",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "theta_slow_shift": {
+     "class": {
+      "contain_E": "structural-zero",
+      "ema": "structural-zero",
+      "gate_frac_on": "structural-zero",
+      "load_E": "structural-zero",
+      "mean_E": "structural-zero",
+      "node_E": "structural-zero"
+     },
+     "delta": {
+      "contain_E": 6.281291e-06,
+      "ema": 3.500246e-07,
+      "gate_frac_on": 0.0,
+      "load_E": 3.562846e-05,
+      "mean_E": 7.817334e-07,
+      "node_E": 6.034245e-05
+     },
+     "description": "theta[2] start shifted by +2.0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "noise",
+      "ema": "noise",
+      "gate_frac_on": "zero",
+      "load_E": "noise",
+      "mean_E": "noise",
+      "node_E": "noise"
+     },
+     "upcross_off": []
+    }
+   }
+  },
+  "colder": {
+   "aux": {
+    "holonomy_linear_uniform": {
+     "class": {
+      "contain_E": "zero",
+      "ema": "structural-zero",
+      "gate_frac_on": "structural-zero",
+      "load_E": "zero",
+      "mean_E": "structural-zero",
+      "node_E": "WEAK"
+     },
+     "delta": {
+      "contain_E": 0.0,
+      "ema": 1.986228e-07,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 3.667939e-07,
+      "node_E": 0.07902744
+     },
+     "description": "KAPPA_H set to 0, on a base with GAMMA_N 0 and empty load and seed masks",
+     "floor": {
+      "contain_E": 0.0,
+      "ema": 6.398965e-07,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 7.956882e-07,
+      "node_E": 0.01034985
+     },
+     "measured_class": {
+      "contain_E": "zero",
+      "ema": "noise",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "noise",
+      "node_E": "WEAK"
+     }
+    }
+   },
+   "base": {
+    "gate_frac_on": 0.96,
+    "gate_open_at_start": false,
+    "holonomy_direct_mean_rate_max": 1.239088e-18,
+    "min_mean_E_after_first_open": 0.5552673,
+    "upcross": [
+     11.70338
+    ]
+   },
+   "floor": {
+    "contain_E": 0.01608535,
+    "ema": 0.0006478895,
+    "gate_frac_on": 0.0,
+    "load_E": 0.03803377,
+    "mean_E": 0.0006800943,
+    "node_E": 0.1444539
+   },
+   "ladder": [
+    {
+     "atol": 2e-06,
+     "delta": {
+      "contain_E": 0.006954731,
+      "ema": 0.0002754686,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0169758,
+      "mean_E": 0.0002893403,
+      "node_E": 0.06277213
+     },
+     "method": "RK45",
+     "rtol": 2e-05
+    },
+    {
+     "atol": 5e-07,
+     "delta": {
+      "contain_E": 0.004669355,
+      "ema": 0.0001884565,
+      "gate_frac_on": 0.0,
+      "load_E": 0.01137975,
+      "mean_E": 0.0001963407,
+      "node_E": 0.04215283
+     },
+     "method": "RK45",
+     "rtol": 5e-06
+    },
+    {
+     "atol": 1e-07,
+     "delta": {
+      "contain_E": 0.001922978,
+      "ema": 7.666847e-05,
+      "gate_frac_on": 0.0,
+      "load_E": 0.004698686,
+      "mean_E": 7.993705e-05,
+      "node_E": 0.018019
+     },
+     "method": "RK45",
+     "rtol": 1e-06
+    },
+    {
+     "atol": 1e-08,
+     "delta": {
+      "contain_E": 0.0005067709,
+      "ema": 2.08378e-05,
+      "gate_frac_on": 0.0,
+      "load_E": 0.001236991,
+      "mean_E": 2.183397e-05,
+      "node_E": 0.004933011
+     },
+     "method": "RK45",
+     "rtol": 1e-07
+    },
+    {
+     "atol": 1e-10,
+     "delta": {
+      "contain_E": 0.004159492,
+      "ema": 0.0001663761,
+      "gate_frac_on": 0.0,
+      "load_E": 0.01016622,
+      "mean_E": 0.0001740298,
+      "node_E": 0.03845735
+     },
+     "method": "RK45",
+     "rtol": 1e-08
+    },
+    {
+     "atol": null,
+     "delta": {
+      "contain_E": 0.004052615,
+      "ema": 0.0001621305,
+      "gate_frac_on": 0.0,
+      "load_E": 0.009904868,
+      "mean_E": 0.0001695413,
+      "node_E": 0.03740946
+     },
+     "method": "DOP853",
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "delta": {
+      "contain_E": 0.01608535,
+      "ema": 0.0006478895,
+      "gate_frac_on": 0.0,
+      "load_E": 0.03803377,
+      "mean_E": 0.0006800943,
+      "node_E": 0.1444539
+     },
+     "method": "Radau",
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "delta": {
+      "contain_E": 0.002126998,
+      "ema": 8.56006e-05,
+      "gate_frac_on": 0.0,
+      "load_E": 0.005199029,
+      "mean_E": 8.950917e-05,
+      "node_E": 0.02012911
+     },
+     "method": "LSODA",
+     "rtol": null
+    }
+   ],
+   "switches": {
+    "clock_coupling": {
+     "class": {
+      "contain_E": "WEAK",
+      "ema": "WEAK",
+      "gate_frac_on": "zero",
+      "load_E": "WEAK",
+      "mean_E": "WEAK",
+      "node_E": "WEAK"
+     },
+     "delta": {
+      "contain_E": 0.08938876,
+      "ema": 0.00429922,
+      "gate_frac_on": 0.0,
+      "load_E": 0.1602098,
+      "mean_E": 0.004742733,
+      "node_E": 0.820478
+     },
+     "description": "KAPPA_TH set to 0",
+     "gate_frac_on_off": 0.96,
+     "measured_class": {
+      "contain_E": "WEAK",
+      "ema": "WEAK",
+      "gate_frac_on": "zero",
+      "load_E": "WEAK",
+      "mean_E": "WEAK",
+      "node_E": "WEAK"
+     },
+     "upcross_off": [
+      11.70513
+     ]
+    },
+    "gate_close_branch": {
+     "class": {
+      "contain_E": "zero",
+      "ema": "zero",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "zero",
+      "node_E": "zero"
+     },
+     "delta": {
+      "contain_E": 0.0,
+      "ema": 0.0,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 0.0,
+      "node_E": 0.0
+     },
+     "description": "GATE_OFF set to -inf (close branch removed)",
+     "gate_frac_on_off": 0.96,
+     "measured_class": {
+      "contain_E": "zero",
+      "ema": "zero",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "zero",
+      "node_E": "zero"
+     },
+     "upcross_off": [
+      11.70338
+     ]
+    },
+    "gate_held_closed": {
+     "class": {
+      "contain_E": "WEAK",
+      "ema": "WEAK",
+      "gate_frac_on": "LIVE",
+      "load_E": "WEAK",
+      "mean_E": "WEAK",
+      "node_E": "WEAK"
+     },
+     "delta": {
+      "contain_E": 0.05158648,
+      "ema": 0.003572251,
+      "gate_frac_on": 0.96,
+      "load_E": 0.1277266,
+      "mean_E": 0.003936917,
+      "node_E": 0.5020996
+     },
+     "description": "gate replaced by a gate held closed",
+     "gate_frac_on_off": 0.0,
+     "measured_class": {
+      "contain_E": "WEAK",
+      "ema": "WEAK",
+      "gate_frac_on": "LIVE",
+      "load_E": "WEAK",
+      "mean_E": "WEAK",
+      "node_E": "WEAK"
+     },
+     "upcross_off": [
+      11.70585
+     ]
+    },
+    "gate_held_open": {
+     "class": {
+      "contain_E": "noise",
+      "ema": "noise",
+      "gate_frac_on": "LIVE",
+      "load_E": "noise",
+      "mean_E": "noise",
+      "node_E": "noise"
+     },
+     "delta": {
+      "contain_E": 0.01217643,
+      "ema": 0.0005165878,
+      "gate_frac_on": 0.04,
+      "load_E": 0.02894566,
+      "mean_E": 0.000535199,
+      "node_E": 0.1092143
+     },
+     "description": "gate replaced by a gate held open",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "noise",
+      "ema": "noise",
+      "gate_frac_on": "LIVE",
+      "load_E": "noise",
+      "mean_E": "noise",
+      "node_E": "noise"
+     },
+     "upcross_off": [
+      11.68985
+     ]
+    },
+    "holonomy": {
+     "class": {
+      "contain_E": "WEAK",
+      "ema": "WEAK",
+      "gate_frac_on": "zero",
+      "load_E": "WEAK",
+      "mean_E": "WEAK",
+      "node_E": "WEAK"
+     },
+     "delta": {
+      "contain_E": 0.05158648,
+      "ema": 0.003572251,
+      "gate_frac_on": 0.0,
+      "load_E": 0.1277266,
+      "mean_E": 0.003936917,
+      "node_E": 0.5020996
+     },
+     "description": "KAPPA_H set to 0",
+     "gate_frac_on_off": 0.96,
+     "measured_class": {
+      "contain_E": "WEAK",
+      "ema": "WEAK",
+      "gate_frac_on": "zero",
+      "load_E": "WEAK",
+      "mean_E": "WEAK",
+      "node_E": "WEAK"
+     },
+     "upcross_off": [
+      11.70585
+     ]
+    },
+    "load": {
+     "class": {
+      "contain_E": "WEAK",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "WEAK"
+     },
+     "delta": {
+      "contain_E": 0.05885614,
+      "ema": 0.0496027,
+      "gate_frac_on": 0.0025,
+      "load_E": 0.5492321,
+      "mean_E": 0.05004038,
+      "node_E": 1.208451
+     },
+     "description": "KAPPA_L set to 0",
+     "gate_frac_on_off": 0.9625,
+     "measured_class": {
+      "contain_E": "WEAK",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "WEAK"
+     },
+     "upcross_off": [
+      11.10324
+     ]
+    },
+    "ness": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "WEAK",
+      "mean_E": "LIVE",
+      "node_E": "WEAK"
+     },
+     "delta": {
+      "contain_E": 0.1776206,
+      "ema": 0.4997331,
+      "gate_frac_on": 0.96,
+      "load_E": 0.1277267,
+      "mean_E": 0.4999996,
+      "node_E": 0.8775812
+     },
+     "description": "KAPPA_N and GAMMA_N set to 0",
+     "gate_frac_on_off": 0.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "WEAK",
+      "mean_E": "LIVE",
+      "node_E": "WEAK"
+     },
+     "upcross_off": []
+    },
+    "ness_nonlinear": {
+     "class": {
+      "contain_E": "WEAK",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "WEAK",
+      "mean_E": "LIVE",
+      "node_E": "WEAK"
+     },
+     "delta": {
+      "contain_E": 0.03558409,
+      "ema": 0.01079695,
+      "gate_frac_on": 0.00125,
+      "load_E": 0.0399643,
+      "mean_E": 0.01090219,
+      "node_E": 0.3060847
+     },
+     "description": "GAMMA_N set to 0",
+     "gate_frac_on_off": 0.96125,
+     "measured_class": {
+      "contain_E": "WEAK",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "WEAK",
+      "mean_E": "LIVE",
+      "node_E": "WEAK"
+     },
+     "upcross_off": [
+      11.63255
+     ]
+    },
+    "seed": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "WEAK",
+      "mean_E": "LIVE",
+      "node_E": "WEAK"
+     },
+     "delta": {
+      "contain_E": 0.1663812,
+      "ema": 0.03453805,
+      "gate_frac_on": 0.00625,
+      "load_E": 0.06887572,
+      "mean_E": 0.03493616,
+      "node_E": 0.4955593
+     },
+     "description": "KAPPA_S set to 0",
+     "gate_frac_on_off": 0.95375,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "WEAK",
+      "mean_E": "LIVE",
+      "node_E": "WEAK"
+     },
+     "upcross_off": [
+      13.67876
+     ]
+    },
+    "thesis_deferred": {
+     "class": {
+      "contain_E": "WEAK",
+      "ema": "WEAK",
+      "gate_frac_on": "zero",
+      "load_E": "WEAK",
+      "mean_E": "WEAK",
+      "node_E": "WEAK"
+     },
+     "delta": {
+      "contain_E": 0.05158943,
+      "ema": 0.003571746,
+      "gate_frac_on": 0.0,
+      "load_E": 0.127726,
+      "mean_E": 0.003936953,
+      "node_E": 0.5021004
+     },
+     "description": "DEFERRED (energy sheet only) instead of LIVE",
+     "gate_frac_on_off": 0.96,
+     "measured_class": {
+      "contain_E": "WEAK",
+      "ema": "WEAK",
+      "gate_frac_on": "zero",
+      "load_E": "WEAK",
+      "mean_E": "WEAK",
+      "node_E": "WEAK"
+     },
+     "upcross_off": [
+      11.70587
+     ]
+    },
+    "theta_fast_shift": {
+     "class": {
+      "contain_E": "WEAK",
+      "ema": "WEAK",
+      "gate_frac_on": "zero",
+      "load_E": "WEAK",
+      "mean_E": "WEAK",
+      "node_E": "WEAK"
+     },
+     "delta": {
+      "contain_E": 0.02411693,
+      "ema": 0.001192559,
+      "gate_frac_on": 0.0,
+      "load_E": 0.04490071,
+      "mean_E": 0.001404985,
+      "node_E": 0.2204435
+     },
+     "description": "theta[0] start shifted by +0.5",
+     "gate_frac_on_off": 0.96,
+     "measured_class": {
+      "contain_E": "WEAK",
+      "ema": "WEAK",
+      "gate_frac_on": "zero",
+      "load_E": "WEAK",
+      "mean_E": "WEAK",
+      "node_E": "WEAK"
+     },
+     "upcross_off": [
+      11.70137
+     ]
+    },
+    "theta_mid_shift": {
+     "class": {
+      "contain_E": "noise",
+      "ema": "noise",
+      "gate_frac_on": "zero",
+      "load_E": "noise",
+      "mean_E": "noise",
+      "node_E": "noise"
+     },
+     "delta": {
+      "contain_E": 0.007897593,
+      "ema": 0.0002079925,
+      "gate_frac_on": 0.0,
+      "load_E": 0.01767615,
+      "mean_E": 0.0002160866,
+      "node_E": 0.06841287
+     },
+     "description": "theta[1] start shifted by +0.5",
+     "gate_frac_on_off": 0.96,
+     "measured_class": {
+      "contain_E": "noise",
+      "ema": "noise",
+      "gate_frac_on": "zero",
+      "load_E": "noise",
+      "mean_E": "noise",
+      "node_E": "noise"
+     },
+     "upcross_off": [
+      11.69781
+     ]
+    },
+    "theta_slow_shift": {
+     "class": {
+      "contain_E": "structural-zero",
+      "ema": "structural-zero",
+      "gate_frac_on": "structural-zero",
+      "load_E": "structural-zero",
+      "mean_E": "structural-zero",
+      "node_E": "structural-zero"
+     },
+     "delta": {
+      "contain_E": 0.0003236816,
+      "ema": 1.294726e-05,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0007912315,
+      "mean_E": 1.351638e-05,
+      "node_E": 0.003048285
+     },
+     "description": "theta[2] start shifted by +2.0",
+     "gate_frac_on_off": 0.96,
+     "measured_class": {
+      "contain_E": "noise",
+      "ema": "noise",
+      "gate_frac_on": "zero",
+      "load_E": "noise",
+      "mean_E": "noise",
+      "node_E": "noise"
+     },
+     "upcross_off": [
+      11.70356
+     ]
+    }
+   }
+  },
+  "hot": {
+   "aux": {
+    "holonomy_linear_uniform": {
+     "class": {
+      "contain_E": "zero",
+      "ema": "structural-zero",
+      "gate_frac_on": "structural-zero",
+      "load_E": "zero",
+      "mean_E": "structural-zero",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.0,
+      "ema": 2.169585e-09,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 4.440392e-09,
+      "node_E": 0.07242006
+     },
+     "description": "KAPPA_H set to 0, on a base with GAMMA_N 0 and empty load and seed masks",
+     "floor": {
+      "contain_E": 0.0,
+      "ema": 6.039167e-09,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 1.135576e-08,
+      "node_E": 1.691723e-05
+     },
+     "measured_class": {
+      "contain_E": "zero",
+      "ema": "noise",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "noise",
+      "node_E": "LIVE"
+     }
+    }
+   },
+   "base": {
+    "gate_frac_on": 1.0,
+    "gate_open_at_start": true,
+    "holonomy_direct_mean_rate_max": 1.115179e-18,
+    "min_mean_E_after_first_open": 0.9046378,
+    "upcross": []
+   },
+   "floor": {
+    "contain_E": 1.533464e-05,
+    "ema": 2.001999e-06,
+    "gate_frac_on": 0.0,
+    "load_E": 5.518112e-05,
+    "mean_E": 2.679107e-06,
+    "node_E": 0.0001599729
+   },
+   "ladder": [
+    {
+     "atol": 2e-06,
+     "delta": {
+      "contain_E": 1.533464e-05,
+      "ema": 2.001999e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 5.518112e-05,
+      "mean_E": 2.679107e-06,
+      "node_E": 0.0001599729
+     },
+     "method": "RK45",
+     "rtol": 2e-05
+    },
+    {
+     "atol": 5e-07,
+     "delta": {
+      "contain_E": 6.387575e-06,
+      "ema": 8.917287e-07,
+      "gate_frac_on": 0.0,
+      "load_E": 2.809648e-05,
+      "mean_E": 1.035724e-06,
+      "node_E": 5.710411e-05
+     },
+     "method": "RK45",
+     "rtol": 5e-06
+    },
+    {
+     "atol": 1e-07,
+     "delta": {
+      "contain_E": 6.526667e-06,
+      "ema": 1.227511e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.672718e-05,
+      "mean_E": 1.391735e-06,
+      "node_E": 6.320632e-05
+     },
+     "method": "RK45",
+     "rtol": 1e-06
+    },
+    {
+     "atol": 1e-08,
+     "delta": {
+      "contain_E": 6.54328e-06,
+      "ema": 1.286375e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.744125e-05,
+      "mean_E": 1.450089e-06,
+      "node_E": 6.434277e-05
+     },
+     "method": "RK45",
+     "rtol": 1e-07
+    },
+    {
+     "atol": 1e-10,
+     "delta": {
+      "contain_E": 6.591287e-06,
+      "ema": 1.292192e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.736374e-05,
+      "mean_E": 1.456881e-06,
+      "node_E": 6.438983e-05
+     },
+     "method": "RK45",
+     "rtol": 1e-08
+    },
+    {
+     "atol": null,
+     "delta": {
+      "contain_E": 7.392258e-06,
+      "ema": 1.316762e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.804361e-05,
+      "mean_E": 1.468649e-06,
+      "node_E": 0.0001456106
+     },
+     "method": "DOP853",
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "delta": {
+      "contain_E": 6.546044e-06,
+      "ema": 1.284227e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.798157e-05,
+      "mean_E": 1.448133e-06,
+      "node_E": 6.419918e-05
+     },
+     "method": "Radau",
+     "rtol": null
+    },
+    {
+     "atol": null,
+     "delta": {
+      "contain_E": 6.593718e-06,
+      "ema": 1.279339e-06,
+      "gate_frac_on": 0.0,
+      "load_E": 2.804868e-05,
+      "mean_E": 1.449826e-06,
+      "node_E": 6.339853e-05
+     },
+     "method": "LSODA",
+     "rtol": null
+    }
+   ],
+   "switches": {
+    "clock_coupling": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.08221243,
+      "ema": 0.004733038,
+      "gate_frac_on": 0.0,
+      "load_E": 0.1325706,
+      "mean_E": 0.005378435,
+      "node_E": 0.8898913
+     },
+     "description": "KAPPA_TH set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "gate_close_branch": {
+     "class": {
+      "contain_E": "zero",
+      "ema": "zero",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "zero",
+      "node_E": "zero"
+     },
+     "delta": {
+      "contain_E": 0.0,
+      "ema": 0.0,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 0.0,
+      "node_E": 0.0
+     },
+     "description": "GATE_OFF set to -inf (close branch removed)",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "zero",
+      "ema": "zero",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "zero",
+      "node_E": "zero"
+     },
+     "upcross_off": []
+    },
+    "gate_held_closed": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.04891596,
+      "ema": 0.003572082,
+      "gate_frac_on": 1.0,
+      "load_E": 0.09513134,
+      "mean_E": 0.003938053,
+      "node_E": 0.5020852
+     },
+     "description": "gate replaced by a gate held closed",
+     "gate_frac_on_off": 0.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "LIVE",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "gate_held_open": {
+     "class": {
+      "contain_E": "zero",
+      "ema": "zero",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "zero",
+      "node_E": "zero"
+     },
+     "delta": {
+      "contain_E": 0.0,
+      "ema": 0.0,
+      "gate_frac_on": 0.0,
+      "load_E": 0.0,
+      "mean_E": 0.0,
+      "node_E": 0.0
+     },
+     "description": "gate replaced by a gate held open",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "zero",
+      "ema": "zero",
+      "gate_frac_on": "zero",
+      "load_E": "zero",
+      "mean_E": "zero",
+      "node_E": "zero"
+     },
+     "upcross_off": []
+    },
+    "holonomy": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.04891596,
+      "ema": 0.003572082,
+      "gate_frac_on": 0.0,
+      "load_E": 0.09513134,
+      "mean_E": 0.003938053,
+      "node_E": 0.5020852
+     },
+     "description": "KAPPA_H set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "load": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.05785719,
+      "ema": 0.07959121,
+      "gate_frac_on": 0.0,
+      "load_E": 0.9338954,
+      "mean_E": 0.07995195,
+      "node_E": 1.244998
+     },
+     "description": "KAPPA_L set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "ness": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.09651549,
+      "ema": 0.06466388,
+      "gate_frac_on": 0.0,
+      "load_E": 0.1097473,
+      "mean_E": 0.06550485,
+      "node_E": 1.06129
+     },
+     "description": "KAPPA_N and GAMMA_N set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "ness_nonlinear": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.03446932,
+      "ema": 0.01078942,
+      "gate_frac_on": 0.0,
+      "load_E": 0.04040085,
+      "mean_E": 0.01092636,
+      "node_E": 0.3187697
+     },
+     "description": "GAMMA_N set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "seed": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.05824281,
+      "ema": 0.00959525,
+      "gate_frac_on": 0.0,
+      "load_E": 0.05538795,
+      "mean_E": 0.009881406,
+      "node_E": 0.3740055
+     },
+     "description": "KAPPA_S set to 0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "thesis_deferred": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.04891593,
+      "ema": 0.00357209,
+      "gate_frac_on": 0.0,
+      "load_E": 0.09513103,
+      "mean_E": 0.003938066,
+      "node_E": 0.5020852
+     },
+     "description": "DEFERRED (energy sheet only) instead of LIVE",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "theta_fast_shift": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.01831141,
+      "ema": 0.0004951095,
+      "gate_frac_on": 0.0,
+      "load_E": 0.03183402,
+      "mean_E": 0.0007235884,
+      "node_E": 0.1832497
+     },
+     "description": "theta[0] start shifted by +0.5",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "theta_mid_shift": {
+     "class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "delta": {
+      "contain_E": 0.003795147,
+      "ema": 0.0001587748,
+      "gate_frac_on": 0.0,
+      "load_E": 0.008192975,
+      "mean_E": 0.0001869035,
+      "node_E": 0.03858641
+     },
+     "description": "theta[1] start shifted by +0.5",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "LIVE",
+      "ema": "LIVE",
+      "gate_frac_on": "zero",
+      "load_E": "LIVE",
+      "mean_E": "LIVE",
+      "node_E": "LIVE"
+     },
+     "upcross_off": []
+    },
+    "theta_slow_shift": {
+     "class": {
+      "contain_E": "structural-zero",
+      "ema": "structural-zero",
+      "gate_frac_on": "structural-zero",
+      "load_E": "structural-zero",
+      "mean_E": "structural-zero",
+      "node_E": "structural-zero"
+     },
+     "delta": {
+      "contain_E": 5.910614e-06,
+      "ema": 3.38423e-07,
+      "gate_frac_on": 0.0,
+      "load_E": 3.415874e-05,
+      "mean_E": 6.750741e-07,
+      "node_E": 6.042007e-05
+     },
+     "description": "theta[2] start shifted by +2.0",
+     "gate_frac_on_off": 1.0,
+     "measured_class": {
+      "contain_E": "noise",
+      "ema": "noise",
+      "gate_frac_on": "zero",
+      "load_E": "noise",
+      "mean_E": "noise",
+      "node_E": "noise"
+     },
+     "upcross_off": []
+    }
+   }
+  }
+ },
+ "structural_zeros": [
+  {
+   "covers": {
+    "observables": [
+     "node_E",
+     "mean_E",
+     "ema",
+     "load_E",
+     "contain_E",
+     "gate_frac_on"
+    ],
+    "switch": "theta_slow_shift"
+   },
+   "id": "Z1",
+   "name": "theta_slow_dead_end",
+   "reason": "read/drive map: readers of theta[2] = clock_rate_2 only",
+   "statement": "theta[2] is read only by its own rate; no energy term and no other clock reads it"
+  },
+  {
+   "covers": {
+    "quantity": "max_t |mean_i holonomy_i(t)|"
+   },
+   "id": "Z2",
+   "name": "holonomy_direct_mean_rate",
+   "reason": "K = (A - A^T)/2 of the default cycle has column sums exactly 0 (56/56), so sum_i (K E)_i = 0",
+   "statement": "the holonomy term adds exactly 0 to d mean(E)/dt at every instant"
+  },
+  {
+   "covers": {
+    "quantity": "direct holonomy route into the gate"
+   },
+   "id": "Z3",
+   "name": "gate_blind_to_holonomy_direct",
+   "reason": "HysteresisGate.__call__ reads E only through np.mean(E); dE_dt multiplies holonomy by the gate value; Z2",
+   "statement": "the gate reads only mean(E), and the holonomy term moves mean(E) by exactly 0 directly; while the gate is closed the holonomy term is multiplied by 0"
+  },
+  {
+   "covers": {
+    "observables": [
+     "mean_E",
+     "ema",
+     "gate_frac_on"
+    ],
+    "switch": "holonomy_linear_uniform"
+   },
+   "id": "Z4",
+   "name": "holonomy_mean_linear_uniform",
+   "reason": "face_ness, face_seed and face_load source; Z2",
+   "statement": "with GAMMA_N 0 and empty load and seed masks, d mean(E)/dt = KAPPA_N (E_STAR - mean(E)) + mean(holonomy) and mean(holonomy) = 0, so holonomy cannot move mean(E), ema or the gate by any route"
+  }
+ ],
+ "summary": {
+  "cells": 234,
+  "classes": {
+   "LIVE": 119,
+   "WEAK": 34,
+   "noise": 10,
+   "structural-zero": 18,
+   "zero": 53
+  },
+  "structural_zero_cells_above_floor": [
+   "cold/holonomy_linear_uniform/mean_E",
+   "cold/holonomy_linear_uniform/ema"
+  ],
+  "structural_zeros": [
+   "Z1",
+   "Z2",
+   "Z3",
+   "Z4"
+  ]
+ },
+ "switches": [
+  {
+   "description": "KAPPA_H set to 0",
+   "name": "holonomy"
+  },
+  {
+   "description": "KAPPA_TH set to 0",
+   "name": "clock_coupling"
+  },
+  {
+   "description": "KAPPA_N and GAMMA_N set to 0",
+   "name": "ness"
+  },
+  {
+   "description": "GAMMA_N set to 0",
+   "name": "ness_nonlinear"
+  },
+  {
+   "description": "KAPPA_S set to 0",
+   "name": "seed"
+  },
+  {
+   "description": "KAPPA_L set to 0",
+   "name": "load"
+  },
+  {
+   "description": "theta[0] start shifted by +0.5",
+   "name": "theta_fast_shift"
+  },
+  {
+   "description": "theta[1] start shifted by +0.5",
+   "name": "theta_mid_shift"
+  },
+  {
+   "description": "theta[2] start shifted by +2.0",
+   "name": "theta_slow_shift"
+  },
+  {
+   "description": "GATE_OFF set to -inf (close branch removed)",
+   "name": "gate_close_branch"
+  },
+  {
+   "description": "gate replaced by a gate held open",
+   "name": "gate_held_open"
+  },
+  {
+   "description": "gate replaced by a gate held closed",
+   "name": "gate_held_closed"
+  },
+  {
+   "description": "DEFERRED (energy sheet only) instead of LIVE",
+   "name": "thesis_deferred"
+  }
+ ],
+ "uncovered_stages": [
+  "kernel_runs_not_repeated_by_verify: --verify reads the stored deltas; repeating the runs needs numpy and scipy (--recompute)",
+  "float_reproducibility_across_builds: values are recorded with the numpy and scipy versions named in the record; other builds may differ in late digits",
+  "integrator_gate_timing: the gate the integrator uses can switch at trial steps; gate_frac_on is the time-ordered replay readout; gate timing is left to a separate record",
+  "floor_probe_coverage: the floor is the spread over the declared tolerance ladder and three other methods only; a structural zero can still measure above it",
+  "published_starts_only: cold, colder and hot from the kernel's own start functions; other starts are not tried",
+  "default_graph_only: the default cycle graph; --graph stays UNREPLAYED",
+  "switch_magnitudes: each switch is set to zero or shifted once; no sweep",
+  "receipt_keys: no receipt key is added or read beyond mbcad.receipt.v0 readouts"
+ ]
+}

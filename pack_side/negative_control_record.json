@@ -153,6 +153,13 @@
       "description": "swap the recorded independence labels of C01 and C02 by changing which of them records the ledger as a shared input",
       "mutation": "dual_checker_independence_swapped",
       "target": "pack_side/dual_checker_agreement.py"
+    },
+    {
+      "claim_id": "C32",
+      "control_sha256": "cff0890471e79f7d62619e27e9ff74e5c42e061ced83aea9cd9f3c2109c9f143",
+      "description": "relabel a below-floor cell (colder, theta_mid_shift, node_E) from noise to LIVE in the stored kernel liveness record",
+      "mutation": "kernel_liveness_relabeled",
+      "target": "pack_side/kernel_liveness_record.json"
     }
   ],
   "format": "pack-side.negative-control-record.v0",

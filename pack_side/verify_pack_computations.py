@@ -44,6 +44,9 @@ with the anchors the claim-to-recheck audit states:
 
 * (m) the dual-checker agreement record: both verdicts of each audit row,
   single-checker rows, and whether the two checkers share code or inputs.
+* (n) the kernel switch liveness record: the measured floors, the class of
+  every switch cell, and the structural zeros, recomputed from the stored
+  deltas and a separate text reading of coherence_pump.py (never imported).
 
 Isolation
 ---------
@@ -2454,10 +2457,10 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
         ch.fail("C27", "inputs readable", str(exc))
         return ch
     ch.expect("C27", "stored format", stored.get("format"), PR_FORMAT)
-    ch.expect("C27", "recomputed executable rows", len(live), 22)
+    ch.expect("C27", "recomputed executable rows", len(live), 23)
     rows = stored.get("rows") if isinstance(stored.get("rows"), list) else []
-    ch.expect("C27", "stored rows", len(rows), 22)
-    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}, {'claim_id': 'C27', 'new_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd'}, {'claim_id': 'C28', 'new_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58'}, {'claim_id': 'C27', 'new_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac'}, {'claim_id': 'C28', 'new_expectation_sha256': 'b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11'}, {'claim_id': 'C01', 'new_expectation_sha256': '50073c37f3fb05d0e6e1d3355ba56348cbc8782311ea4f58644e69d07a33d2e8', 'note': 'C01 extended with the step-limit independence record and its predicted closing bounds derived before the run from each declared rule and start; the original C01 command and markers are kept.', 'previous_expectation_sha256': 'f5a1b6e444ae0f5eaf16c46ee2ace6efe349181e1ed36ba0b7f64eb45e3d9287'}, {'claim_id': 'C27', 'new_expectation_sha256': 'c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09', 'note': 'C01 extended with predicted closing bounds; the stored C27 expectation is updated to the new count of recorded spec changes, including this one, and records this spec change.', 'previous_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d'}, {'claim_id': 'C27', 'previous_expectation_sha256': 'c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09', 'new_expectation_sha256': '15335fe132fc296a20e9b5bc4363bc11d329b5d5dd6b50abc7044a9c83c48bd2', 'note': 'C31 dual-checker agreement record added as the twenty-second executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.'}, {'claim_id': 'C28', 'previous_expectation_sha256': 'b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065', 'new_expectation_sha256': '6586a14cc9732f79d23f91a91c6129e0665a41098ee089fd056b747d73076f3d', 'note': 'C31 dual-checker agreement record added as the twenty-second executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.'}])
+    ch.expect("C27", "stored rows", len(rows), 23)
+    ch.expect("C27", "recorded spec changes", stored.get("spec_changes"), [{'claim_id': 'C27', 'new_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd', 'note': 'C28 negative-control record added as the nineteenth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '4d3739ce66dbbfb25d84eeeea554f53b12a0773f6de78175d7ef14ded79c4ed0'}, {'claim_id': 'C27', 'new_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'c2518ed6fdaafc04a0de3350a9b70f2c3018772e3184bdc3023ea4a40254b0dd'}, {'claim_id': 'C28', 'new_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11', 'note': 'C29 open-row quotient added as the twentieth executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '7bd2322298d8d65f6b2f3641370141302a70967e23e295bf623bf403e8bbfe58'}, {'claim_id': 'C27', 'new_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'cf8b92e7210390ec6ec521345b275e7912a0ab1a31bdc82cea87d65e3f8bc4ac'}, {'claim_id': 'C28', 'new_expectation_sha256': 'b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065', 'note': 'C30 mod3-Tseitin GF(3) check added as the twenty-first executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': 'e32885d76fc38e9db0095da178f1f1539bdb7fb9982857aa8eecbeae7eda0c11'}, {'claim_id': 'C01', 'new_expectation_sha256': '50073c37f3fb05d0e6e1d3355ba56348cbc8782311ea4f58644e69d07a33d2e8', 'note': 'C01 extended with the step-limit independence record and its predicted closing bounds derived before the run from each declared rule and start; the original C01 command and markers are kept.', 'previous_expectation_sha256': 'f5a1b6e444ae0f5eaf16c46ee2ace6efe349181e1ed36ba0b7f64eb45e3d9287'}, {'claim_id': 'C27', 'new_expectation_sha256': 'c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09', 'note': 'C01 extended with predicted closing bounds; the stored C27 expectation is updated to the new count of recorded spec changes, including this one, and records this spec change.', 'previous_expectation_sha256': 'a4ad55f41bd2bf6f3563cc7c03eefbc3bdd5cf90ab75f479cc628729e36ebf2d'}, {'claim_id': 'C27', 'previous_expectation_sha256': 'c8ce80b6449109357d1654839f825f1c5105326df435f0e8ffd9e47c1f09fb09', 'new_expectation_sha256': '15335fe132fc296a20e9b5bc4363bc11d329b5d5dd6b50abc7044a9c83c48bd2', 'note': 'C31 dual-checker agreement record added as the twenty-second executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.'}, {'claim_id': 'C28', 'previous_expectation_sha256': 'b3393bb3809a99bac365735c81370c094b00fc4300e3f8ee911e1f9f99ea2065', 'new_expectation_sha256': '6586a14cc9732f79d23f91a91c6129e0665a41098ee089fd056b747d73076f3d', 'note': 'C31 dual-checker agreement record added as the twenty-second executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.'}, {'claim_id': 'C27', 'new_expectation_sha256': '0a58038b6aa57885654f3db9b0c4ac3f9ab6fdd6c6c1c733a212469d88c46bcf', 'note': 'C32 kernel switch liveness record added as the twenty-third executable audit row; the stored C27 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '15335fe132fc296a20e9b5bc4363bc11d329b5d5dd6b50abc7044a9c83c48bd2'}, {'claim_id': 'C28', 'new_expectation_sha256': '1744fc11e3f721f22a1ddad72ddd45e91ec59773ed86a0fd05f6f0ceed13bb53', 'note': 'C32 kernel switch liveness record added as the twenty-third executable audit row; the stored C28 expectation is updated to the new counts and records this spec change.', 'previous_expectation_sha256': '6586a14cc9732f79d23f91a91c6129e0665a41098ee089fd056b747d73076f3d'}, {'claim_id': 'C31', 'new_expectation_sha256': 'a7d302a99f3f421bf90c7ec4ad7164f66360ae2b68d40766267c628b0a795d93', 'note': 'C32 kernel switch liveness record added as the twenty-third executable audit row; the stored C31 expectation is updated to the new agreement counts and records this spec change.', 'previous_expectation_sha256': '80e43e9276489c29d066bd2595b8e846038828a8747d1c6771722e6b5ae2d5eb'}])
     stored_by = {}
     digest_ok = True
     fixed_ok = True
@@ -2491,11 +2494,11 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
         printed = {}
     ch.expect("C27", "printed format", printed.get("format"), PR_FORMAT)
     ch.expect("C27", "printed ok", printed.get("ok"), True)
-    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 22)
-    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 22)
-    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 22)
-    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 9)
-    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 22)
+    ch.expect("C27", "printed executable rows", printed.get("executable_rows"), 23)
+    ch.expect("C27", "printed stored rows", printed.get("stored_rows"), 23)
+    ch.expect("C27", "printed matched rows", printed.get("matched_rows"), 23)
+    ch.expect("C27", "printed recorded spec changes", printed.get("recorded_spec_changes"), 12)
+    ch.expect("C27", "printed goal fixed before run rows", printed.get("goal_fixed_before_run_rows"), 23)
     printed_rows = printed.get("rows") if isinstance(printed.get("rows"), list) else []
     printed_digests = {r.get("claim_id"): r.get("expectation_sha256") for r in printed_rows if isinstance(r, dict)}
     recomputed_digests = {e["claim_id"]: _pr_digest(e) for e in live}
@@ -2507,9 +2510,9 @@ def check_preregistered(pack_side: Path = HERE) -> Checks:
     code, text = run_target(["preregistered_checks.py", "--verify"], pack_side)
     ch.expect("C27", "preregistered_checks.py --verify exit code", code, 0)
     ch.expect("C27", "text report states matched rows",
-              "executable rows: 22  stored rows: 22  matched rows: 22" in text, True)
+              "executable rows: 23  stored rows: 23  matched rows: 23" in text, True)
     ch.expect("C27", "text report states goal fixed before run",
-              "goal fixed before run: 22/22" in text, True)
+              "goal fixed before run: 23/23" in text, True)
     ch.expect("C27", "text report states verify ok", "verify: ok" in text, True)
     ch.expect("C27", "text report lists every uncovered stage",
               all(name in text for name in PR_UNCOVERED), True)
@@ -2543,6 +2546,7 @@ NC_EXPECTED = {
     "C29": "ledger_charge_changed",
     "C30": "mod3_cnf_balanced",
     "C31": "dual_checker_independence_swapped",
+    "C32": "kernel_liveness_relabeled",
 }
 NC_UNCOVERED = [
     "control_representativeness",
@@ -2558,6 +2562,8 @@ NC_UNCOVERED = [
 
 
 def _nc_target(mutation: str) -> str:
+    if mutation == "kernel_liveness_relabeled":
+        return "pack_side/kernel_liveness_record.json"
     if mutation == "dual_checker_independence_swapped":
         return "pack_side/dual_checker_agreement.py"
     if mutation == "mod3_cnf_balanced":
@@ -2578,6 +2584,14 @@ def _nc_target(mutation: str) -> str:
 
 
 def _nc_break(data: bytes, mutation: str) -> bytes:
+    if mutation == "kernel_liveness_relabeled":
+        obj = json.loads(data.decode("utf-8"))
+        cell = obj["starts"]["colder"]["switches"]["theta_mid_shift"]
+        if cell["measured_class"]["node_E"] != "noise":
+            raise ValueError("kernel liveness control cell is not a below-floor cell")
+        cell["measured_class"]["node_E"] = "LIVE"
+        cell["class"]["node_E"] = "LIVE"
+        return (json.dumps(obj, indent=1, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
     if mutation == "dual_checker_independence_swapped":
         text = data.decode("utf-8")
         point = '    # The record is assembled from the rows above.\n'
@@ -2781,6 +2795,7 @@ def recompute_negative_controls(pack_side: Path) -> list[dict[str, Any]]:
         (copy / "harness" / "136" / "instances").mkdir()
         for p in sorted((repo / "harness" / "136" / "instances").glob("tseitin3-*.cnf")):
             shutil.copy2(p, copy / "harness" / "136" / "instances" / p.name)
+        shutil.copy2(repo / "coherence_pump.py", copy / "coherence_pump.py")
         from concurrent.futures import ThreadPoolExecutor
         workers = min(4, max(1, os.cpu_count() or 1), max(1, len(expectations)))
         ids = sorted(expectations)
@@ -2861,7 +2876,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
               [printed.get(k) for k in ("executable_rows", "control_rows", "baseline_accepted_rows",
                                         "rejected_controls", "accepted_controls",
                                         "unfinished_or_baseline_failed", "commentary_only_rows")],
-              [22, 22, 22, 22, 0, 0, 9])
+              [23, 23, 23, 23, 0, 0, 9])
     projected = []
     for r in printed.get("rows", []):
         c = r.get("negative_control", {})
@@ -2879,7 +2894,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
     ch.expect("C28", "printed negative controls equal independent replay", projected, mine)
     ch.expect("C28", "printed rows record rejection",
               all(r.get("rejected") is True and bool(r.get("rejection_reasons"))
-                  for r in printed.get("rows", [])) and len(printed.get("rows", [])) == 22, True)
+                  for r in printed.get("rows", [])) and len(printed.get("rows", [])) == 23, True)
     ch.expect("C28", "printed expectation digests",
               {r.get("claim_id"): r.get("expectation_sha256") for r in printed.get("rows", [])},
               live_digests)
@@ -2900,7 +2915,7 @@ def check_negative_control(pack_side: Path = HERE) -> Checks:
     code, text = run_target(["negative_control_record.py", "--verify"], pack_side)
     ch.expect("C28", "negative_control_record.py --verify exit code", code, 0)
     ch.expect("C28", "text report states rejected controls",
-              "executable rows: 22  negative controls: 22  rejected: 22  accepted: 0" in text, True)
+              "executable rows: 23  negative controls: 23  rejected: 23  accepted: 0" in text, True)
     ch.expect("C28", "text report states audit integrity is not theorem truth",
               "audit integrity is not theorem truth" in text, True)
     ch.expect("C28", "text report states verify ok", "verify: ok" in text, True)
@@ -3930,6 +3945,257 @@ def check_dual_checker_agreement(pack_side: Path = HERE,
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# (n) Kernel switch liveness record
+# ---------------------------------------------------------------------------
+
+_KL_OBS = ("node_E", "mean_E", "ema", "load_E", "contain_E", "gate_frac_on")
+_KL_SWITCHES = ("holonomy", "clock_coupling", "ness", "ness_nonlinear", "seed", "load", "theta_fast_shift",
+                "theta_mid_shift", "theta_slow_shift", "gate_close_branch", "gate_held_open", "gate_held_closed",
+                "thesis_deferred")
+_KL_AUX = "holonomy_linear_uniform"
+_KL_PROBES = [["RK45", 2e-5, 2e-6], ["RK45", 5e-6, 5e-7], ["RK45", 1e-6, 1e-7], ["RK45", 1e-7, 1e-8],
+              ["RK45", 1e-8, 1e-10], ["DOP853", None, None], ["Radau", None, None], ["LSODA", None, None]]
+
+
+def _kl_const(src: str, name: str) -> float:
+    m = re.search(r"^%s = (.+)$" % re.escape(name), src, flags=re.M)
+    if m is None:
+        raise PackVerifyError("kernel constant %s not found" % name)
+    return float(eval(m.group(1), {"__builtins__": {}}, {}))
+
+
+def _kl_band(delta: float, floor: float, live_weak: float, margin: float) -> str:
+    if delta == 0.0:
+        return "zero"
+    if delta <= floor:
+        return "noise"
+    return "WEAK" if delta <= max(live_weak, margin * floor) else "LIVE"
+
+
+def _kl_segment(src: str, name: str, cls: str | None = None) -> str:
+    tree = ast.parse(src)
+    nodes: list[ast.AST] = tree.body
+    if cls is not None:
+        nodes = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls][0].body
+    hit = [n for n in nodes if isinstance(n, ast.FunctionDef) and n.name == name]
+    if len(hit) != 1:
+        raise PackVerifyError("kernel function %s not found" % name)
+    return ast.get_source_segment(src, hit[0]) or ""
+
+
+def recompute_kernel_structure(src: str) -> dict[str, Any]:
+    """Separate reading of the kernel source for the structural zeros (text, not imports)."""
+    n = int(_kl_const(src, "N"))
+    out: dict[str, Any] = {"N": n}
+    # Z1: every theta[2] read sits in dtheta_dt on a line that assigns dth[2].
+    lines = src.splitlines()
+    dth = _kl_segment(src, "dtheta_dt")
+    slow = [l.strip() for l in lines if re.search(r"theta\)?\[2\]", l)]
+    out["theta2_lines"] = slow
+    out["theta2_only_own_rate"] = bool(slow) and all(l.startswith("dth[2] =") and l in dth for l in slow)
+    hol = _kl_segment(src, "face_holonomy")
+    out["holonomy_theta_index"] = sorted(set(re.findall(r"theta, dtype=float\)\[(\d)\]", hol)))
+    gate = _kl_segment(src, "__call__", cls="HysteresisGate")
+    body = gate.split(":", 1)[1]
+    out["gate_reads_mean_only"] = len(re.findall(r"\bE\b", body)) == body.count("np.mean(E)") and "np.mean(E)" in body \
+        and "theta" not in body
+    out["holonomy_gated"] = 'g * _as_N(faces["holonomy"])' in _kl_segment(src, "dE_dt")
+    # Z2: column sums of the skew part of the default cycle, in exact integers (2K).
+    graph = _kl_segment(src, "default_graph")
+    kfun = _kl_segment(src, "_K")
+    cycle = "A[i, (i + 1) % N] = 1.0" in graph and "0.5 * (A - A.T)" in kfun
+    sums = []
+    for j in range(n):
+        sums.append(sum((1 if (i + 1) % n == j else 0) - (1 if (j + 1) % n == i else 0) for i in range(n)))
+    out["skew_column_sums_zero"] = cycle and all(v == 0 for v in sums)
+    ness = _kl_segment(src, "face_ness")
+    out["ness_linear_part_only_when_gamma_zero"] = "KAPPA_N * (E_STAR - E) - GAMMA_N * (E - E.mean()) ** 2 * E" in ness \
+        and "raw * (1.0 - load)" in ness and "_seed_mask(graph)" in _kl_segment(src, "face_seed") \
+        and "_load_mask(graph)" in _kl_segment(src, "face_load")
+    return out
+
+
+def _kl_problems(rec: Any, src: str, kernel_sha: str) -> list[str]:
+    p: list[str] = []
+    if not isinstance(rec, dict) or rec.get("format") != "pack-side.kernel-liveness-record.v0":
+        return ["format"]
+    k = rec.get("kernel", {})
+    if k.get("sha256") != kernel_sha:
+        p.append("kernel sha256")
+    lw = _kl_const(src, "LIVE_WEAK")
+    rtol = _kl_const(src, "RTOL")
+    for name in ("RTOL", "ATOL", "LIVE_WEAK", "GATE_ON", "GATE_OFF"):
+        if k.get(name) != _kl_const(src, name):
+            p.append("kernel constant " + name)
+    rule = rec.get("rule", {})
+    margin = rule.get("margin")
+    if margin != 10.0 or rule.get("floor_probes") != _KL_PROBES or rule.get("observables") != list(_KL_OBS) \
+            or rule.get("starts") != ["cold", "colder", "hot"]:
+        p.append("declared rule")
+        return p
+    st = recompute_kernel_structure(src)
+    want_zero = []
+    if st["theta2_only_own_rate"] and st["holonomy_theta_index"] == ["1"]:
+        want_zero.append(("Z1", "theta_slow_shift", list(_KL_OBS)))
+    if st["skew_column_sums_zero"]:
+        want_zero.append(("Z2", None, None))
+        if st["gate_reads_mean_only"] and st["holonomy_gated"]:
+            want_zero.append(("Z3", None, None))
+        if st["ness_linear_part_only_when_gamma_zero"]:
+            want_zero.append(("Z4", _KL_AUX, ["mean_E", "ema", "gate_frac_on"]))
+    got_zero = [(z.get("id"), z.get("covers", {}).get("switch"), z.get("covers", {}).get("observables"))
+                for z in rec.get("structural_zeros", [])]
+    if got_zero != want_zero:
+        p.append("structural zeros %r, separate reading gives %r" % (got_zero, want_zero))
+    readers = rec.get("read_drive_map", {}).get("readers", {})
+    if readers.get("theta[2]") != ["clock_rate_2"] or readers.get("mean(E)") != ["gate"] \
+            or readers.get("gate") != ["holonomy"]:
+        p.append("read/drive map readers")
+    covered = {sw: obs for _, sw, obs in want_zero if sw}
+    counts = {"zero": 0, "noise": 0, "WEAK": 0, "LIVE": 0, "structural-zero": 0}
+    above: list[str] = []
+    starts = rec.get("starts", {})
+    if sorted(starts) != ["cold", "colder", "hot"]:
+        return p + ["starts"]
+    for start in ("cold", "colder", "hot"):
+        s = starts[start]
+        ladder = s.get("ladder", [])
+        if [[r.get("method"), r.get("rtol"), r.get("atol")] for r in ladder] != _KL_PROBES:
+            p.append(start + " floor probes")
+            continue
+        floor = {o: max(float(r["delta"][o]) for r in ladder) for o in _KL_OBS}
+        if s.get("floor") != floor:
+            p.append(start + " floor")
+        if sorted(s.get("switches", {})) != sorted(_KL_SWITCHES) or sorted(s.get("aux", {})) != [_KL_AUX]:
+            p.append(start + " rows")
+            continue
+        rows = [(n, r, floor, True) for n, r in s["switches"].items()]
+        rows += [(n, r, r.get("floor", {}), False) for n, r in s["aux"].items()]
+        for name, row, fl, counted in rows:
+            for o in _KL_OBS:
+                band = _kl_band(float(row["delta"][o]), float(fl[o]), lw, margin)
+                final = "structural-zero" if o in covered.get(name, []) else band
+                if row.get("measured_class", {}).get(o) != band or row.get("class", {}).get(o) != final:
+                    p.append("%s/%s/%s class" % (start, name, o))
+                if counted:
+                    counts[final] += 1
+                if final == "structural-zero" and band not in ("zero", "noise"):
+                    above.append("%s/%s/%s" % (start, name, o))
+        hm = s.get("base", {}).get("holonomy_direct_mean_rate_max")
+        if not isinstance(hm, float) or abs(hm) > 1e-15:
+            p.append(start + " holonomy direct mean rate")
+    summ = rec.get("summary", {})
+    if summ.get("classes") != counts or summ.get("cells") != sum(counts.values()) \
+            or summ.get("structural_zero_cells_above_floor") != above:
+        p.append("summary")
+    obs = rec.get("observation", {})
+    cf = float(starts["colder"]["floor"]["ema"]) if "floor" in starts["colder"] else -1.0
+    if obs.get("kernel_RTOL") != rtol or obs.get("colder_floor_ema") != cf \
+            or obs.get("kernel_RTOL_below_colder_floor") != (rtol < cf):
+        p.append("observation")
+    if rec.get("rows_closed") != 0 or rec.get("bound") != 100000:
+        p.append("rows closed / bound")
+    return p
+
+
+def check_kernel_liveness(pack_side: Path = HERE) -> Checks:
+    import tempfile
+
+    ch = Checks("kernel-liveness")
+    root = pack_side.parent
+    path = pack_side / "kernel_liveness_record.json"
+    try:
+        raw = path.read_bytes()
+        rec = json.loads(raw.decode("utf-8"))
+        src_bytes = (root / "coherence_pump.py").read_bytes()
+        src = src_bytes.decode("utf-8")
+        problems = _kl_problems(rec, src, hashlib.sha256(src_bytes).hexdigest())
+        structure = recompute_kernel_structure(src)
+    except (PackVerifyError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+        ch.fail("C32", "record and kernel source readable and record recomputable", str(exc))
+        return ch
+    ch.expect("C32", "record recomputed from its stored deltas and the kernel source", problems, [])
+    ch.expect("C32", "theta[2] read only by its own rate", structure["theta2_only_own_rate"], True)
+    ch.expect("C32", "holonomy reads theta index", structure["holonomy_theta_index"], ["1"])
+    ch.expect("C32", "gate reads only np.mean(E)", structure["gate_reads_mean_only"], True)
+    ch.expect("C32", "skew column sums of the default cycle are exactly 0", structure["skew_column_sums_zero"], True)
+    ch.expect("C32", "record is canonical", raw.decode("utf-8"),
+              json.dumps(rec, indent=1, sort_keys=True, allow_nan=False) + "\n")
+    s = rec.get("summary", {})
+    code, text = run_target(["kernel_liveness_record.py", "--verify"], pack_side)
+    ch.expect("C32", "target exit code", code, 0)
+    c = s.get("classes", {})
+    line = "switch cells: %d  zero %d  noise %d  WEAK %d  LIVE %d  structural-zero %d" % (
+        s.get("cells", -1), c.get("zero", -1), c.get("noise", -1), c.get("WEAK", -1), c.get("LIVE", -1),
+        c.get("structural-zero", -1))
+    ch.expect("C32", "target prints the recomputed counts", line in text and "verify: ok" in text, True)
+    broken = _nc_break(raw, "kernel_liveness_relabeled")
+    ch.expect("C32", "relabeled record rejected by this verifier",
+              bool(_kl_problems(json.loads(broken.decode("utf-8")), src, hashlib.sha256(src_bytes).hexdigest())), True)
+    with tempfile.TemporaryDirectory(prefix="verify-kernel-liveness-") as tmp:
+        copy = Path(tmp) / "repo"
+        shutil.copytree(pack_side, copy / "pack_side",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+        shutil.copy2(root / "coherence_pump.py", copy / "coherence_pump.py")
+        (copy / "pack_side" / "kernel_liveness_record.json").write_bytes(broken)
+        code, out = run_target(["kernel_liveness_record.py", "--verify"], copy / "pack_side")
+        ch.expect("C32", "negative control rejected by the target", (code, "verify: FAILED" in out), (1, True))
+    ch.expect("C32", "stored record unchanged", path.read_bytes() == raw, True)
+    # Kernel spot rerun: the stored deltas of the spot cells are compared with
+    # fresh kernel runs. Exit 2 means numpy or scipy is missing; the rerun is
+    # then unavailable, which is not a pass, and the claim audit reports C32
+    # as unavailable. Any other nonzero exit fails this section.
+    code, out = run_target(["kernel_liveness_record.py", "--spot-rerun"], pack_side)
+    if not (code == 2 and "spot rerun: unavailable" in out and "not a pass" in out):
+        ch.expect("C32", "kernel spot rerun exit code", code, 0)
+        ch.expect("C32", "kernel spot rerun within the floor of the stored deltas",
+                  "spot rerun: ok" in out and "spot rerun: FAILED" not in out, True)
+        with tempfile.TemporaryDirectory(prefix="verify-kernel-liveness-spot-") as tmp:
+            doctored = Path(tmp) / "doctored.json"
+            doctored.write_bytes(_kl_doctor_cold_holonomy(raw))
+            code, out = run_target(["kernel_liveness_record.py", "--spot-rerun", "--record", str(doctored)],
+                                   pack_side)
+            ch.expect("C32", "doctored cold holonomy delta rejected by the kernel spot rerun",
+                      (code, "spot rerun: FAILED" in out), (1, True))
+    ch.expect("C32", "stored record unchanged after the spot rerun", path.read_bytes() == raw, True)
+    return ch
+
+
+def _kl_doctor_cold_holonomy(raw: bytes) -> bytes:
+    """Copy of the record with the cold holonomy node_E delta set to 5.0e-05 and
+    its classes and summary counts updated to match (stdlib only)."""
+    rec = json.loads(raw.decode("utf-8"))
+    cell = rec["starts"]["cold"]["switches"]["holonomy"]
+    cell["delta"]["node_E"] = 5.0e-05
+    live_weak = float(rec["kernel"]["LIVE_WEAK"])
+    margin = float(rec["rule"]["margin"])
+    floor = rec["starts"]["cold"]["floor"]
+    structural = {z["covers"]["switch"]: z["covers"]["observables"]
+                  for z in rec["structural_zeros"] if "switch" in z["covers"]}
+    for o in _KL_OBS:
+        d = float(cell["delta"][o])
+        f = float(floor[o])
+        if d == 0.0:
+            m = "zero"
+        elif d <= f:
+            m = "noise"
+        elif d <= max(live_weak, margin * f):
+            m = "WEAK"
+        else:
+            m = "LIVE"
+        cell["measured_class"][o] = m
+        cell["class"][o] = "structural-zero" if o in structural.get("holonomy", []) else m
+    counts = {"zero": 0, "noise": 0, "WEAK": 0, "LIVE": 0, "structural-zero": 0}
+    for st in rec["starts"].values():
+        for sw in st["switches"].values():
+            for o in _KL_OBS:
+                counts[sw["class"][o]] += 1
+    rec["summary"]["classes"] = counts
+    rec["summary"]["cells"] = sum(counts.values())
+    return (json.dumps(rec, indent=1, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+
+
 def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGER,
            receipts: Path = RECEIPTS, dual_checker_output: tuple[int, str] | None = None) -> dict[str, Any]:
     results: list[Checks] = []
@@ -3961,6 +4227,8 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         results.append(check_mod3_tseitin_gf3(pack_side, ledger))
     if "dual-checker-agreement" in sections:
         results.append(check_dual_checker_agreement(pack_side, dual_checker_output))
+    if "kernel-liveness" in sections:
+        results.append(check_kernel_liveness(pack_side))
     items = [dict(i, section=r.section) for r in results for i in r.items]
     claims: dict[str, dict[str, int]] = {}
     for i in items:
@@ -4043,7 +4311,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="GF(3) check of mod3_tseitin_gf3.py, including N09")
     g.add_argument("--dual-checker-agreement", action="store_true",
                    help="dual-checker agreement record of dual_checker_agreement.py")
-    g.add_argument("--all", action="store_true", help="all thirteen (default)")
+    g.add_argument("--kernel-liveness", action="store_true",
+                   help="kernel switch liveness record of kernel_liveness_record.py")
+    g.add_argument("--all", action="store_true", help="all fourteen (default)")
     parser.add_argument("--json", action="store_true", help="emit the JSON check record")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.order:
@@ -4072,9 +4342,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         sections = ["mod3-tseitin-gf3"]
     elif args.dual_checker_agreement:
         sections = ["dual-checker-agreement"]
+    elif args.kernel_liveness:
+        sections = ["kernel-liveness"]
     else:
         sections = ["order", "ledger", "specialize", "open-rows", "prefix-baseline", "second-pass",
-                    "recorded-receipt-residual", "operand-order", "preregistered", "negative-control", "open-row-quotient", "mod3-tseitin-gf3", "dual-checker-agreement"]
+                    "recorded-receipt-residual", "operand-order", "preregistered", "negative-control", "open-row-quotient", "mod3-tseitin-gf3", "dual-checker-agreement", "kernel-liveness"]
     rec = verify(sections)
     if args.json:
         json.dump(rec, sys.stdout, indent=2, sort_keys=True)
