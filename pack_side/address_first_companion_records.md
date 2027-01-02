@@ -61,4 +61,14 @@ Each record is read under three headings: **Scope** (what the record is), **Cut*
 
 **Practical build relevance:** An example of a retained phase that inverts under a completion step while the observable recurs, stated with an explicit threshold condition. It is a notation reference only.
 
+## 6. Four Participants, Six Relations, Three Matchings
+
+**Source:** R. Wade H. Marr, “Four Participants, Six Relations, Three Matchings.” Zenodo preprint 25486192, version v1, 29 December 2026. DOI: 10.5281/zenodo.25486192 (concept DOI 10.5281/zenodo.25486191). CC-BY 4.0 for the original research text and other non-software materials; original source code under the MIT License. https://zenodo.org/records/25486192
+
+**Scope:** A preprint that begins from the invariant relational grammar the description attributes to *From Availability to Projection*. It says recursive articulation of formation, modulation and stabilization differentiates nine relational offices, and that four of these offices carry exactly one modulating entry. Four participants yield six pair relations, and those six relations resolve into three complete matchings; the corresponding exchanges, together with identity, constitute the Klein four-group. The description reads the same organization through an electromagnetic articulation and a chemical articulation, and develops generating compositions by retaining an intermediate, recovering compositions from a prescribed range of participation, resolving distinctions that unsigned summaries erase, constructing a material comparison, and recovering a direction of return through shared participation in an archived crystal structure. It is accompanied by a mathematical companion and a reproduction package, and says that running `verify_all.py` from the extracted package root replays 29 computational outputs.
+
+**Cut:** The relational grammar, the Klein-four organization and the computational outputs are the author's own. The description states that the target energies and material realization of its constructed comparison remain empirically open, and that its result on periodic connectivity concerns connectivity, with physical transport requiring its own constitutive treatment. Nothing here was rerun, rebuilt, or measured. The description presents no residual-control inequality.
+
+**Practical build relevance:** It extends the Klein-four reading already recorded in § 3, where four source rails give six unordered pair relations organized into three complementary perfect matchings. Its reading of a further measurement as useful precisely when it distinguishes a conserved variation that the preceding reading leaves unresolved is a reference for stating what a check adds. It is a notation reference only.
+
 None of these records is promoted. No further placement is proposed here.
