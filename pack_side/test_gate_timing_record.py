@@ -252,7 +252,12 @@ class GateTimingSpotRerunTest(unittest.TestCase):
         cls.sha = gtr.sha256_file(KERNEL)
 
     def test_spot_set_is_the_declared_one(self):
-        self.assertEqual(gtr.SPOT_SET, (("colder", "timing"), ("colder", "divergence")))
+        self.assertEqual(gtr.SPOT_SET, (("colder", "timing"), ("colder", "divergence"),
+                                        ("colder", "ladder probe 0"), ("cold", "divergence")))
+        self.assertEqual(gtr.SPOT_LADDER_PROBE, ("colder", 0))
+        row = self.rec["starts"]["colder"]["ladder"][0]
+        self.assertEqual([row["method"], row["rtol"], row["atol"]], list(gtr.FLOOR_PROBES[0]))
+        self.assertIsNotNone(self.rec["starts"]["colder"]["crossing"]["event_t"])
 
     def test_spot_rerun_without_numpy_or_scipy_is_unavailable_not_a_pass(self):
         proc = _run("--spot-rerun")
@@ -293,6 +298,19 @@ class GateTimingSpotRerunTest(unittest.TestCase):
         rec = _doctor_colder_divergence(self.rec)
         self.assertEqual(rec["summary"]["divergence_above_replay_floor"], [])
         self._doctored_fails_spot_rerun(rec, "colder divergence node_E")
+
+    def test_doctored_ladder_probe_row_passes_verify_but_fails_the_spot_rerun(self):
+        rec = copy.deepcopy(self.rec)
+        row = rec["starts"]["colder"]["ladder"][0]
+        row["first_open_flip_t"] = gtr.rnd_or_none(float(row["first_open_flip_t"]) + 1.0)
+        rec = _resummarize(rec)
+        self._doctored_fails_spot_rerun(rec, "colder ladder probe 0 first open flip")
+
+    def test_doctored_cold_divergence_passes_verify_but_fails_the_spot_rerun(self):
+        rec = copy.deepcopy(self.rec)
+        rec["starts"]["cold"]["divergence"]["node_E"] = 0.01
+        rec = _resummarize(rec)
+        self._doctored_fails_spot_rerun(rec, "cold divergence node_E")
 
     def test_audit_reports_c33_unavailable_without_scipy_and_never_passed(self):
         import claim_recheck_audit as cra

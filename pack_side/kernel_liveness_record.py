@@ -10,8 +10,10 @@ Modes:
   --recompute  run the kernel again and compare with the stored record
   --verify     stdlib only: check the stored record against the kernel source
                and its own declared classification rule; fails closed
-  --spot-rerun run the kernel again (needs numpy and scipy) for a spot set of
-               cells and compare the fresh changes with the stored deltas
+  --spot-rerun run the kernel again (needs numpy and scipy) for the spot set
+               (one cell per start and non-empty class, by a declared rule,
+               plus the earlier spot cells) and compare the fresh changes with
+               the stored deltas
                within the stored floor of each start and observable; exits 2,
                which is not a pass, when numpy or scipy is missing
 
@@ -655,10 +657,52 @@ def load_record(path: Path) -> Any:
 
 # ---------------------------------------------------------------- spot rerun (numpy and scipy)
 
-# Spot set: the holonomy cells from all three starts, one structural-zero cell
-# (theta[2] shift, cold) and one LIVE cell (clock coupling, cold).
-SPOT_CELLS = (("cold", "holonomy"), ("colder", "holonomy"), ("hot", "holonomy"),
-              ("cold", "theta_slow_shift"), ("cold", "clock_coupling"))
+# Spot set, fixed by a declared rule. For each start and each class that is
+# not empty from that start, taken in SPOT_CLASS_ORDER, the spot cell is the
+# first cell of that class in canonical order: switches in declared order, then
+# observables in declared order. Only the 13 switch cells are in the rule; the
+# auxiliary pair is not. The earlier spot cells (the holonomy cells from every
+# start, theta[2] shift from cold and clock coupling from cold) are kept. The
+# switch of every spot cell is rerun and all of its observables are compared.
+SPOT_CLASS_ORDER = ("LIVE", "WEAK", "noise", "zero", STRUCTURAL)
+SPOT_CLASS_CELLS = (
+    ("cold", "LIVE", "holonomy", "node_E"),
+    ("cold", "zero", "holonomy", "gate_frac_on"),
+    ("cold", STRUCTURAL, "theta_slow_shift", "node_E"),
+    ("colder", "LIVE", "ness", "mean_E"),
+    ("colder", "WEAK", "holonomy", "node_E"),
+    ("colder", "noise", "theta_mid_shift", "node_E"),
+    ("colder", "zero", "holonomy", "gate_frac_on"),
+    ("colder", STRUCTURAL, "theta_slow_shift", "node_E"),
+    ("hot", "LIVE", "holonomy", "node_E"),
+    ("hot", "zero", "holonomy", "gate_frac_on"),
+    ("hot", STRUCTURAL, "theta_slow_shift", "node_E"),
+)
+SPOT_KEPT = (("cold", "holonomy"), ("colder", "holonomy"), ("hot", "holonomy"),
+             ("cold", "theta_slow_shift"), ("cold", "clock_coupling"))
+
+
+def spot_class_cells(rec: dict[str, Any]) -> tuple[tuple[str, str, str, str], ...]:
+    """Apply the declared spot rule to a record: one cell per start and non-empty class."""
+    out = []
+    for start in STARTS:
+        sw = rec["starts"][start]["switches"]
+        for cls in SPOT_CLASS_ORDER:
+            hit = next(((name, o) for name, _, _ in SWITCHES for o in OBSERVABLES
+                        if sw[name]["class"][o] == cls), None)
+            if hit is not None:
+                out.append((start, cls, hit[0], hit[1]))
+    return tuple(out)
+
+
+def spot_switch_cells(class_cells: tuple[tuple[str, str, str, str], ...] = SPOT_CLASS_CELLS,
+                      kept: tuple[tuple[str, str], ...] = SPOT_KEPT) -> tuple[tuple[str, str], ...]:
+    """The (start, switch) runs that cover the spot cells and the kept cells, in canonical order."""
+    want = {(s, n) for s, _, n, _ in class_cells} | set(kept)
+    return tuple((s, n) for s in STARTS for n, _, _ in SWITCHES if (s, n) in want)
+
+
+SPOT_CELLS = spot_switch_cells()
 
 
 def spot_rerun(rec: dict[str, Any]) -> tuple[list[str], list[str]]:
@@ -689,6 +733,8 @@ def spot_rerun(rec: dict[str, Any]) -> tuple[list[str], list[str]]:
                 worst = float("inf")
         lines.append("spot %s %s: stored node_E %.2e  rerun node_E %.2e  largest gap/floor %.2e" % (
             start, name, float(stored["node_E"]), float(fresh["node_E"]), worst))
+    for start, cls, name, o in SPOT_CLASS_CELLS:
+        lines.append("spot class %s %s: %s %s" % (start, cls, name, o))
     return problems, lines
 
 
@@ -740,7 +786,8 @@ def main(argv: list[str] | None = None) -> int:
                 print("problem: " + x)
             print("spot rerun: FAILED - stored deltas differ from the kernel rerun beyond the floor")
             return 1
-        print("spot rerun: %d cells rerun on the kernel and within the floor of the stored deltas" % len(SPOT_CELLS))
+        print("spot rerun: %d switch runs cover %d class cells; all rerun on the kernel and within the floor of the stored deltas" % (
+            len(SPOT_CELLS), len(SPOT_CLASS_CELLS)))
         print("spot rerun: ok")
         return 0
     if args.recompute:

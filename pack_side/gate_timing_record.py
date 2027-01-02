@@ -15,7 +15,8 @@ Modes:
                the stored kernel liveness record and its own declared rule;
                fails closed
   --spot-rerun run the kernel again (needs numpy and scipy) for the spot set:
-               the colder gate timing and the colder divergence cell, compared
+               the colder gate timing, the colder divergence cell, the first
+               colder ladder-probe row and the cold divergence cell, compared
                with the stored values within the stored floors; exits 2, which
                is not a pass, when numpy or scipy is missing
 
@@ -660,8 +661,12 @@ def report(rec: dict[str, Any]) -> list[str]:
 # ---------------------------------------------------------------- spot rerun (numpy and scipy)
 
 # Spot set: the colder gate timing (crossing, earliest open-gate evaluation,
-# first open flip, gap) and the colder divergence cell (node_E and mean_E).
-SPOT_SET = (("colder", "timing"), ("colder", "divergence"))
+# first open flip, gap), the colder divergence cell (node_E and mean_E), one
+# ladder-probe row and the cold divergence cell. The ladder-probe row is fixed
+# by a declared rule: the first floor probe in declared order, from colder,
+# the one start whose mean(E) crosses GATE_ON.
+SPOT_LADDER_PROBE = ("colder", 0)
+SPOT_SET = (("colder", "timing"), ("colder", "divergence"), ("colder", "ladder probe 0"), ("cold", "divergence"))
 
 
 def spot_rerun(rec: dict[str, Any]) -> tuple[list[str], list[str]]:
@@ -685,8 +690,8 @@ def spot_rerun(rec: dict[str, Any]) -> tuple[list[str], list[str]]:
         if g > tf:
             problems.append("colder %s: stored %.6e, rerun %.6e, gap %.3e above time floor %.3e" % (name, stored, fresh, g, tf))
     lines.append("spot colder timing: stored gap %s  rerun gap %s  time floor %.2e" % (_t(b["gap"]), _t(m["gap"]), tf))
-    rp = event_replay(cp, "colder")
-    d = _div(rp["E"], run["E"])
+    rbase = event_replay(cp, "colder")
+    d = _div(rbase["E"], run["E"])
     for o, fl in (("node_E", f["replay_node_E"]), ("mean_E", f["replay_mean_E"])):
         g = abs(float(d[o]) - float(b["divergence"][o]))
         if g > float(fl):
@@ -694,7 +699,73 @@ def spot_rerun(rec: dict[str, Any]) -> tuple[list[str], list[str]]:
                 o, b["divergence"][o], d[o], g, fl))
     lines.append("spot colder divergence: stored node_E %.2e  rerun node_E %.2e  replay floor %.2e" % (
         b["divergence"]["node_E"], d["node_E"], f["replay_node_E"]))
+    problems += _spot_ladder_probe(cp, rec, rbase, lines)
+    problems += _spot_cold_divergence(cp, rec, lines)
     return problems, lines
+
+
+def _spot_ladder_probe(cp: Any, rec: dict[str, Any], rbase: dict[str, Any], lines: list[str]) -> list[str]:
+    """Rerun the declared ladder-probe row and compare it within the stored floors of its start."""
+    start, k = SPOT_LADDER_PROBE
+    b = rec["starts"][start]
+    f = b["floors"]
+    row = b["ladder"][k]
+    method, rtol, atol = FLOOR_PROBES[k]
+    label = "%s ladder probe %d" % (start, k)
+    problems: list[str] = []
+    if (row["method"], row["rtol"], row["atol"]) != (method, rtol, atol):
+        return ["%s: stored probe %s differs from the declared probe %s" % (
+            label, (row["method"], row["rtol"], row["atol"]), (method, rtol, atol))]
+    m = measure_start(cp, start, _probe_consts(cp, method, rtol, atol))
+    pr = m.pop("_run")
+    rp = event_replay(cp, start, method, rtol, atol)
+    tf = float(f["time"])
+    for name, stored, fresh in (("crossing", row["event_t"], m["crossing"]["event_t"]),
+                                ("earliest open-gate evaluation", row["earliest_open_evaluation_t"],
+                                 m["integrator"]["earliest_open_evaluation_t"]),
+                                ("first open flip", row["first_open_flip_t"], m["integrator"]["first_open_flip_t"]),
+                                ("gap", row["gap"], m["gap"])):
+        if stored is None or fresh is None:
+            problems.append("%s %s: stored %s, rerun %s" % (label, name, stored, fresh))
+            continue
+        g = abs(float(stored) - float(fresh))
+        if g > tf:
+            problems.append("%s %s: stored %.6e, rerun %.6e, gap %.3e above time floor %.3e" % (
+                label, name, stored, fresh, g, tf))
+    if int(row["integrator_close_flips"]) != int(m["integrator"]["close_flips"]):
+        problems.append("%s integrator close flips: stored %s, rerun %s" % (
+            label, row["integrator_close_flips"], m["integrator"]["close_flips"]))
+    fs = [s["t"] for s in rp["switches"]]
+    if len(fs) != len(row["replay_switches"]) or any(
+            abs(float(a) - float(c)) > tf for a, c in zip(fs, row["replay_switches"])):
+        problems.append("%s replay switches: stored %s, rerun %s" % (label, row["replay_switches"], fs))
+    for key, fresh in (("replay_delta", _div(rp["E"], rbase["E"])), ("kernel_vs_replay", _div(pr["E"], rbase["E"]))):
+        for o, fl in (("node_E", f["replay_node_E"]), ("mean_E", f["replay_mean_E"])):
+            g = abs(float(fresh[o]) - float(row[key][o]))
+            if g > float(fl):
+                problems.append("%s %s %s: stored %.6e, rerun %.6e, gap %.3e above replay floor %.3e" % (
+                    label, key, o, row[key][o], fresh[o], g, fl))
+    lines.append("spot %s (%s rtol %s): stored gap %s  rerun gap %s  time floor %.2e" % (
+        label, method, rtol, _t(row["gap"]), _t(m["gap"]), tf))
+    return problems
+
+
+def _spot_cold_divergence(cp: Any, rec: dict[str, Any], lines: list[str]) -> list[str]:
+    """Rerun the cold divergence cell and compare it within the cold replay floors."""
+    b = rec["starts"]["cold"]
+    f = b["floors"]
+    m = measure_start(cp, "cold")
+    run = m.pop("_run")
+    d = _div(event_replay(cp, "cold")["E"], run["E"])
+    problems: list[str] = []
+    for o, fl in (("node_E", f["replay_node_E"]), ("mean_E", f["replay_mean_E"])):
+        g = abs(float(d[o]) - float(b["divergence"][o]))
+        if g > float(fl):
+            problems.append("cold divergence %s: stored %.6e, rerun %.6e, gap %.3e above replay floor %.3e" % (
+                o, b["divergence"][o], d[o], g, fl))
+    lines.append("spot cold divergence: stored node_E %.2e  rerun node_E %.2e  replay floor %.2e" % (
+        b["divergence"]["node_E"], d["node_E"], f["replay_node_E"]))
+    return problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -745,7 +816,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("problem: " + x)
             print("spot rerun: FAILED - stored values differ from the kernel rerun beyond the floor")
             return 1
-        print("spot rerun: colder timing and colder divergence rerun on the kernel and within the stored floors")
+        print("spot rerun: colder timing, colder divergence, colder ladder probe 0 and cold divergence rerun on the kernel and within the stored floors")
         print("spot rerun: ok")
         return 0
     if args.recompute:

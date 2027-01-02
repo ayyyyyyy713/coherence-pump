@@ -164,7 +164,7 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C20", "pack_side/quiet_center_log.md",
-        "a8145ea9fbdd238fce9f3c5638bdba649bb083bf5e73a9c032a49001f97d1771",
+        "30d4290f695227ddabbd71f9d608dfbf0a5afbd25b9dea899932bff23a251dbe",
         ("verify_split_record.py", "residual_dual_specialize.py", "six recorded receipts",
          "8ba86b36b2bd", "214f241b748b", "71ec6117d24e"),
     ),
@@ -236,12 +236,12 @@ STATEMENTS: tuple[StatementAnchor, ...] = (
     ),
     StatementAnchor(
         "C32", "pack_side/kernel_liveness_record_note.md",
-        "fb9b7ba7f12461aac5ece4bf65de366552d81fb4776aa9e21c5a743e67a7cd26",
+        "67f4a204adcf0e8ac1f4a64216ce4fa033a0837eb75cb28a2792e851d0cdd054",
         ('1.44e-01', '6.80e-04', '234', 'zero 53', 'noise 10', 'WEAK 34', 'LIVE 119', 'structural-zero 18', '5.02e-01', 'exactly 0', 'Z1', 'Z4', 'observation only', 'uncovered stages'),
     ),
     StatementAnchor(
         "C33", "pack_side/gate_timing_record_note.md",
-        "380575e9fbf6390c3135fb98c050d7b06dd4176d2290541d6030ed696e703387",
+        "4509e226789f9f5ffdf0646a0fc3d4dc8805a2538e82224b5eae18ff67d01a61",
         ('11.7034', '14.3410', '9.8635', '-1.8399', '3.40e-03', '7.59e-02', '1.14e-04', '1.44e-01', 'G1', 'G5', 'rejected', 'not receipt keys', 'uncovered stages'),
     ),
 )

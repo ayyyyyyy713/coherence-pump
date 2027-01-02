@@ -202,6 +202,22 @@ def _doctor_cold_holonomy(rec):
     return rec
 
 
+def _tamper_spot_cells(rec, cells):
+    """Move the stored delta of each given spot cell by more than its floor, and
+    update its classes and the summary to match, so only a rerun can tell."""
+    rec = copy.deepcopy(rec)
+    lw = rec["kernel"]["LIVE_WEAK"]
+    for start, _, name, o in cells:
+        sw = rec["starts"][start]["switches"][name]
+        floor = rec["starts"][start]["floor"]
+        sw["delta"][o] = klr.rnd(float(sw["delta"][o]) + 3.0 * float(floor[o]) + 1e-3)
+        sw["measured_class"][o] = klr.classify(sw["delta"][o], floor[o], lw)
+        if sw["class"][o] != klr.STRUCTURAL:
+            sw["class"][o] = sw["measured_class"][o]
+    rec["summary"] = klr.summarize(rec)
+    return rec
+
+
 class KernelSpotRerunTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -210,8 +226,57 @@ class KernelSpotRerunTest(unittest.TestCase):
         cls.sha = klr.sha256_file(KERNEL)
 
     def test_spot_set_is_the_declared_one(self):
-        self.assertEqual(klr.SPOT_CELLS, (("cold", "holonomy"), ("colder", "holonomy"), ("hot", "holonomy"),
-                                         ("cold", "theta_slow_shift"), ("cold", "clock_coupling")))
+        self.assertEqual(klr.SPOT_KEPT, (("cold", "holonomy"), ("colder", "holonomy"), ("hot", "holonomy"),
+                                        ("cold", "theta_slow_shift"), ("cold", "clock_coupling")))
+        self.assertEqual(klr.SPOT_CELLS, (
+            ("cold", "holonomy"), ("cold", "clock_coupling"), ("cold", "theta_slow_shift"),
+            ("colder", "holonomy"), ("colder", "ness"), ("colder", "theta_mid_shift"), ("colder", "theta_slow_shift"),
+            ("hot", "holonomy"), ("hot", "theta_slow_shift")))
+        self.assertEqual(klr.SPOT_CELLS, klr.spot_switch_cells())
+
+    def test_spot_class_cells_follow_the_declared_rule_on_the_stored_record(self):
+        self.assertEqual(klr.spot_class_cells(self.rec), klr.SPOT_CLASS_CELLS)
+        for start in klr.STARTS:
+            sw = self.rec["starts"][start]["switches"]
+            present = {sw[n]["class"][o] for n, _, _ in klr.SWITCHES for o in klr.OBSERVABLES}
+            chosen = {c for s, c, _, _ in klr.SPOT_CLASS_CELLS if s == start}
+            self.assertEqual(chosen, present)
+        for start, cls, name, o in klr.SPOT_CLASS_CELLS:
+            self.assertEqual(self.rec["starts"][start]["switches"][name]["class"][o], cls)
+            self.assertIn((start, name), klr.SPOT_CELLS)
+
+    def _tampered_spot_class_fails(self, cls):
+        cells = [c for c in klr.SPOT_CLASS_CELLS if c[1] == cls]
+        self.assertTrue(cells)
+        rec = _tamper_spot_cells(self.rec, cells)
+        self.assertEqual(klr.check_record(rec, self.src, self.sha), [])
+        if HAVE_SCIPY:
+            problems, _ = klr.spot_rerun(rec)
+            for start, _, name, o in cells:
+                self.assertTrue(any(p.startswith("%s %s %s:" % (start, name, o)) for p in problems), problems)
+        else:
+            with tempfile.TemporaryDirectory() as d:
+                path = Path(d) / "tampered.json"
+                path.write_text(klr.canonical(rec), encoding="utf-8")
+                proc = _run("--spot-rerun", "--record", str(path))
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("not a pass", proc.stdout)
+                self.assertNotIn("spot rerun: ok", proc.stdout)
+
+    def test_tampered_live_spot_cells_fail_the_spot_rerun(self):
+        self._tampered_spot_class_fails("LIVE")
+
+    def test_tampered_weak_spot_cell_fails_the_spot_rerun(self):
+        self._tampered_spot_class_fails("WEAK")
+
+    def test_tampered_noise_spot_cell_fails_the_spot_rerun(self):
+        self._tampered_spot_class_fails("noise")
+
+    def test_tampered_zero_spot_cells_fail_the_spot_rerun(self):
+        self._tampered_spot_class_fails("zero")
+
+    def test_tampered_structural_zero_spot_cells_fail_the_spot_rerun(self):
+        self._tampered_spot_class_fails(klr.STRUCTURAL)
 
     def test_spot_rerun_without_numpy_or_scipy_is_unavailable_not_a_pass(self):
         proc = _run("--spot-rerun")
