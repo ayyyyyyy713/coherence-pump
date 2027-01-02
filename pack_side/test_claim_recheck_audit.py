@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import errno
 import importlib.util
 import io
 import json
@@ -18,6 +19,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import claim_recheck_audit as cra
 
@@ -113,7 +115,8 @@ class TestLiveRun(unittest.TestCase):
             "statement_anchored": 33, "statement_drift": 0,
             "checked_by": {"self-replay": 0, "separate-verifier": 24, "none": 9},
             "reaches": {"claim-output": 22, "source-note": 2, "repo-note-only": 9},
-            "executable_non_empty": 24, "executable_empty": 0})
+            "executable_non_empty": 24, "executable_empty": 0,
+            "unfinished": SPOT_UNAVAILABLE, "unfinished_rows": 0})
         self.assertEqual(r["audit_sha256"], cra.audit_digest(r))
 
     def test_repeat_runs_byte_identical(self):
@@ -139,6 +142,35 @@ class TestLiveRun(unittest.TestCase):
         self.assertIn("<timing>", cra.normalize_stdout(other, cra.REPO))
         for row in self.record["claims"]:
             self.assertNotIn(str(cra.REPO.resolve()), json.dumps(row))
+
+    def test_unfinished_lists_on_live_rows(self):
+        rows = {r["claim_id"]: r for r in self.record["claims"]}
+        self.assertNotIn("tally_problems", self.record)
+        for cid, r in rows.items():
+            self.assertIsInstance(r["unfinished"], list)
+            for u in r["unfinished"]:
+                self.assertIn(u["reason"], cra.UNFINISHED_REASONS)
+                self.assertEqual(u["limit_s"], cra.CLAIM_TIMEOUT_S)
+            if r["kind"] == cra.COMMENTARY:
+                self.assertEqual(r["unfinished"], [])
+            if cid not in ("C32", "C33"):
+                self.assertEqual(r["unfinished"], [], cid)
+            if r["unfinished"]:
+                self.assertNotEqual(r["status"], cra.PASSED)
+        for cid in ("C32", "C33"):
+            if HAVE_SCIPY:
+                self.assertEqual(rows[cid]["unfinished"], [])
+                self.assertEqual(rows[cid]["status"], cra.PASSED)
+            else:
+                self.assertEqual(rows[cid]["unfinished"], [{
+                    "check": "kernel spot rerun", "reason": "unavailable",
+                    "module": "scipy", "limit_s": 300}])
+                self.assertEqual(rows[cid]["status"], cra.UNAVAILABLE)
+                self.assertEqual(rows[cid]["kill_status"], cra.NOT_CHECKED)
+        text = cra.format_audit(self.record)
+        self.assertIn("unfinished: %d\n" % SPOT_UNAVAILABLE, text)
+        self.assertEqual(text.count("unfinished: kernel spot rerun: unavailable (scipy); limit 300 s"),
+                         SPOT_UNAVAILABLE)
 
     def test_commentary_never_passed(self):
         rows = [r for r in self.record["claims"] if r["kind"] == cra.COMMENTARY]
@@ -531,6 +563,207 @@ class TestKillConditions(unittest.TestCase):
                       % (SPOT_PASSED, SPOT_NOT_CHECKED), text)
         self.assertIn("kill=not-yet-falsified", text)
         self.assertIn("kill=not-checked", text)
+
+
+
+def _subset_audit(ids):
+    import statement_anchor_check as sac
+    claims = tuple(c for c in cra.CLAIMS if c.claim_id in ids)
+    return cra.audit(
+        claims,
+        statements=tuple(s for s in sac.STATEMENTS if s.claim_id in ids),
+        profiles={cid: cra.PROFILES[cid] for cid in ids},
+    )
+
+
+_REAL_RUN = cra._run
+_UNAVAILABLE_OUT = "spot rerun: unavailable (No module named 'scipy'); not a pass\n"
+
+
+def _stub_run(raise_for=None, spot_unavailable=False):
+    """Injected command runner: no real slow run is needed for these paths."""
+    def run(args, cwd):
+        if spot_unavailable and args and args[0] == "kernel_liveness_record.py":
+            return subprocess.CompletedProcess(list(args), 2, _UNAVAILABLE_OUT, "")
+        if raise_for is not None and args and args[0] == raise_for[0]:
+            raise raise_for[1]
+        return _REAL_RUN(args, cwd)
+    return run
+
+
+_REAL_SETTLE = cra._settle_unfinished
+
+
+def _force_passed(row):
+    # A faulty settling step that tallies the row as passed.
+    _REAL_SETTLE(row)
+    row["status"] = cra.PASSED
+
+
+def _drop_and_pass(row):
+    # A faulty settling step that drops the unfinished entries and keeps the row passed.
+    _force_passed(row)
+    row["unfinished"] = []
+
+
+class TestUnfinishedChecks(unittest.TestCase):
+    """Unfinished checks: injected timeouts, resource limits and missing modules."""
+
+    SPOT = {"C20": "kernel_liveness_record.py"}
+
+    def first_script(self):
+        return _claim("C20").steps[0].args[0]
+
+    def timeout_run(self):
+        return _stub_run(raise_for=(self.first_script(),
+                                    subprocess.TimeoutExpired(["python3"], cra.CLAIM_TIMEOUT_S)))
+
+    def row(self, rec):
+        return next(r for r in rec["claims"] if r["claim_id"] == "C20")
+
+    def test_baseline_subset_has_no_unfinished(self):
+        rec = _subset_audit(("C20",))
+        self.assertTrue(rec["ok"])
+        self.assertEqual(self.row(rec)["unfinished"], [])
+        self.assertEqual(rec["summary"]["unfinished"], 0)
+
+    def assertUnfinishedRow(self, rec, row):
+        self.assertFalse(rec["ok"])
+        self.assertEqual(row["status"], cra.UNFINISHED)
+        self.assertNotIn(row["status"], (cra.FAILED, cra.PASSED))
+        self.assertEqual(row["kill_status"], cra.NOT_CHECKED)
+        self.assertNotEqual(row["kill_status"], cra.FALSIFIED)
+        self.assertEqual(row["problems"], [])
+        self.assertEqual(rec["summary"]["failed"], 0)
+        self.assertEqual(rec["summary"]["falsified"], 0)
+        self.assertEqual(rec["summary"]["passed"], 0)
+        self.assertEqual(rec["summary"]["unfinished_rows"], 1)
+
+    def test_timeout_is_unfinished_and_fails(self):
+        with mock.patch.object(cra, "_run", self.timeout_run()):
+            rec = _subset_audit(("C20",))
+        row = self.row(rec)
+        self.assertUnfinishedRow(rec, row)
+        self.assertEqual([u["reason"] for u in row["unfinished"]], ["timeout"])
+        u = row["unfinished"][0]
+        self.assertEqual((u["reason"], u["limit_s"]), ("timeout", 300))
+        self.assertEqual(rec["summary"]["unfinished"], 1)
+        self.assertIn("unfinished: 1  rows unfinished: 1", cra.format_audit(rec))
+        self.assertIn("C20  unfinished ", cra.format_audit(rec))
+
+    def test_later_step_after_timeout_is_not_run(self):
+        first = _claim("C21").steps[0].args[0]
+        stub = _stub_run(raise_for=(first, subprocess.TimeoutExpired(["python3"], cra.CLAIM_TIMEOUT_S)))
+        with mock.patch.object(cra, "_run", stub):
+            rec = _subset_audit(("C21",))
+        row = next(r for r in rec["claims"] if r["claim_id"] == "C21")
+        self.assertFalse(rec["ok"])
+        self.assertEqual(row["status"], cra.UNFINISHED)
+        self.assertEqual(row["kill_status"], cra.NOT_CHECKED)
+        self.assertEqual([u["reason"] for u in row["unfinished"]], ["timeout", "not-run"])
+        self.assertEqual(rec["summary"]["failed"], 0)
+        self.assertNotIn("tally_problems", rec)
+        self.assertIn("timeout; limit 300 s", cra.format_audit(rec))
+
+    def test_resource_limit_is_unfinished_and_fails(self):
+        exc = OSError(errno.ENOMEM, "Cannot allocate memory")
+        with mock.patch.object(cra, "_run", _stub_run(raise_for=(self.first_script(), exc))):
+            rec = _subset_audit(("C20",))
+        row = self.row(rec)
+        self.assertUnfinishedRow(rec, row)
+        self.assertEqual([u["reason"] for u in row["unfinished"]], ["resource-limit"])
+
+    def test_resource_signal_is_unfinished_not_falsified(self):
+        script = self.first_script()
+
+        def run(args, cwd):
+            if args and args[0] == script:
+                return subprocess.CompletedProcess(list(args), -9, "", "")
+            return _REAL_RUN(args, cwd)
+        with mock.patch.object(cra, "_run", run):
+            rec = _subset_audit(("C20",))
+        row = self.row(rec)
+        self.assertUnfinishedRow(rec, row)
+        self.assertEqual([u["reason"] for u in row["unfinished"]], ["resource-limit"])
+
+    def test_unavailable_module_is_named_and_never_passed(self):
+        with mock.patch.object(cra, "_run", _stub_run(spot_unavailable=True)), \
+                mock.patch.object(cra, "KERNEL_SPOT_RERUNS", self.SPOT):
+            rec = _subset_audit(("C20",))
+        row = self.row(rec)
+        self.assertEqual(row["unfinished"], [{
+            "check": "kernel spot rerun", "reason": "unavailable", "module": "scipy", "limit_s": 300}])
+        self.assertEqual(row["status"], cra.UNAVAILABLE)
+        self.assertEqual(row["kill_status"], cra.NOT_CHECKED)
+        self.assertEqual(rec["summary"]["passed"], 0)
+        self.assertEqual(rec["summary"]["unfinished"], 1)
+        self.assertNotIn("tally_problems", rec)
+        self.assertIn("unfinished: kernel spot rerun: unavailable (scipy); limit 300 s", cra.format_audit(rec))
+
+    def test_timeout_tallied_as_pass_fails_the_audit(self):
+        with mock.patch.object(cra, "_run", self.timeout_run()), \
+                mock.patch.object(cra, "_settle_unfinished", _force_passed):
+            rec = _subset_audit(("C20",))
+        row = self.row(rec)
+        self.assertEqual(row["status"], cra.PASSED)
+        self.assertNotEqual(row["status"], cra.FAILED)
+        self.assertEqual(row["kill_status"], cra.NOT_CHECKED)
+        self.assertEqual(rec["summary"]["failed"], 0)
+        self.assertEqual(rec["summary"]["falsified"], 0)
+        self.assertFalse(rec["ok"])
+        self.assertTrue(any("counted as passed with an unfinished check" in p for p in rec["tally_problems"]))
+        self.assertTrue(any(p.startswith("pass tally 1 includes") for p in rec["tally_problems"]))
+        self.assertIn("tally problem:", cra.format_audit(rec))
+
+    def test_unavailable_tallied_as_pass_fails_the_audit(self):
+        with mock.patch.object(cra, "_run", _stub_run(spot_unavailable=True)), \
+                mock.patch.object(cra, "KERNEL_SPOT_RERUNS", self.SPOT), \
+                mock.patch.object(cra, "_settle_unfinished", _force_passed):
+            rec = _subset_audit(("C20",))
+        row = self.row(rec)
+        self.assertEqual(row["status"], cra.PASSED)
+        self.assertNotEqual(row["status"], cra.FAILED)
+        self.assertEqual(row["kill_status"], cra.NOT_CHECKED)
+        self.assertEqual(rec["summary"]["failed"], 0)
+        self.assertEqual(rec["summary"]["falsified"], 0)
+        self.assertFalse(rec["ok"])
+        self.assertTrue(any("counted as passed with an unfinished check" in p for p in rec["tally_problems"]))
+
+    def test_dropped_unfinished_entry_on_passed_row_fails_the_audit(self):
+        with mock.patch.object(cra, "_run", _stub_run(spot_unavailable=True)), \
+                mock.patch.object(cra, "KERNEL_SPOT_RERUNS", self.SPOT), \
+                mock.patch.object(cra, "_settle_unfinished", _drop_and_pass):
+            rec = _subset_audit(("C20",))
+        row = self.row(rec)
+        self.assertEqual(row["unfinished"], [])
+        self.assertEqual(row["status"], cra.PASSED)
+        self.assertEqual(row["kill_status"], cra.NOT_CHECKED)
+        self.assertEqual(rec["summary"]["failed"], 0)
+        self.assertEqual(rec["summary"]["falsified"], 0)
+        self.assertFalse(rec["ok"])
+        self.assertTrue(any("differs from the checks recorded as unfinished" in p for p in rec["tally_problems"]))
+
+    def test_tally_problems_on_synthetic_rows(self):
+        entry = cra.unfinished_entry("x", "timeout")
+        rows = [{"claim_id": "C01", "status": cra.PASSED, "unfinished": [entry]}]
+        summary = {"passed": 1, "unfinished": 1}
+        self.assertTrue(cra.tally_problems(rows, summary, {"C01": [entry]}))
+        rows[0]["status"] = cra.FAILED
+        summary["passed"] = 0
+        self.assertEqual(cra.tally_problems(rows, summary, {"C01": [entry]}), [])
+
+    def test_unknown_reason_fails_closed(self):
+        with self.assertRaises(cra.AuditError):
+            cra.unfinished_entry("x", "slow")
+        self.assertEqual(cra.UNFINISHED_REASONS, ("timeout", "resource-limit", "not-run", "unavailable"))
+
+    def test_repeat_subset_runs_byte_identical_with_unavailable_entry(self):
+        outs = []
+        for _ in range(2):
+            with mock.patch.object(cra, "_run", _stub_run(spot_unavailable=True)), \
+                    mock.patch.object(cra, "KERNEL_SPOT_RERUNS", self.SPOT):
+                outs.append(json.dumps(_subset_audit(("C20",)), indent=2, sort_keys=True))
+        self.assertEqual(outs[0], outs[1])
 
 
 if __name__ == "__main__":

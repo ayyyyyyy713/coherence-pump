@@ -311,5 +311,29 @@ class TestAuditWiring(_CopyCase):
         self.assertEqual(rec["summary"]["human_reviewed_no"], 33)
 
 
+
+class TestSpotRerunUnavailable(unittest.TestCase):
+    def test_unavailable_spot_rerun_is_printed_not_dropped(self):
+        ch = vpc.Checks("kernel-liveness")
+        ch.expect("C32", "stored record unchanged", True, True)
+        ch.mark_unavailable("C32", "kernel spot rerun",
+                            "spot rerun: unavailable (No module named 'scipy'); not a pass\n")
+        with mock.patch.object(vpc, "check_kernel_liveness", return_value=ch):
+            rec = vpc.verify(["kernel-liveness"])
+        self.assertEqual(rec["unavailable"], [
+            {"claim": "C32", "check": "kernel spot rerun", "module": "scipy", "section": "kernel-liveness"}])
+        self.assertTrue(rec["ok"])
+        text = vpc.format_record(rec)
+        self.assertIn("spot rerun unavailable: C32 kernel spot rerun (scipy); not a pass", text)
+
+    def test_no_unavailable_key_when_every_check_ran(self):
+        ch = vpc.Checks("kernel-liveness")
+        ch.expect("C32", "stored record unchanged", True, True)
+        with mock.patch.object(vpc, "check_kernel_liveness", return_value=ch):
+            rec = vpc.verify(["kernel-liveness"])
+        self.assertNotIn("unavailable", rec)
+        self.assertNotIn("spot rerun unavailable", vpc.format_record(rec))
+
+
 if __name__ == "__main__":
     unittest.main()

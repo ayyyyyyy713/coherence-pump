@@ -84,7 +84,7 @@ Nothing is repaired. A drifted row stays drifted until the source note and the r
 | `C17` | `pack_side/closed_structure_shared_residual.md` | `1b071723b063c0e0bc4ede115bb6d29f4f3f45847febc1c39f65085132ae611a` | `Closed-structure shared residual`; `Named adjacency only` |
 | `C18` | `pack_side/mnet_residual_note.md` | `3ba4ba7dd16cd7884f6e27fcba6fbf00dd40b58b0a0bb991cc920f7092469de7` | `Mnet residual note`; `standalone invariant record` |
 | `C19` | `pack_side/residual_packing_note.md` | `aa3531abce99621b670519532d09cd912648dd370ffd6fde02ad85c9bd1b3108` | `Residual-control packing` |
-| `C20` | `pack_side/quiet_center_log.md` | `30d4290f695227ddabbd71f9d608dfbf0a5afbd25b9dea899932bff23a251dbe` | `verify_split_record.py`; `residual_dual_specialize.py`; `six recorded receipts`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e` |
+| `C20` | `pack_side/quiet_center_log.md` | `984d1de6ed9738f4ef6967a717350796260fa3242c0b855a5dd17d1ba44fed01` | `verify_split_record.py`; `residual_dual_specialize.py`; `six recorded receipts`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e` |
 | `C21` | `pack_side/checked_negative_results.md` | `99423280322bec4657a1fbdc4df6494b05071977ac3dbe0dab00f736212d97d2` | `N01`; `136 ledger`; `0087f84d3859`; `077ab07ebdf9`; `b4dc1c7b1154`; `8ba86b36b2bd`; `214f241b748b`; `71ec6117d24e`; `anchor: FAILED`; `verify_split_record.py`; `exit 1` |
 | `C22` | `pack_side/open_row_residual_structure_note.md` | `6a28ae2092005ac0e0f00b8f2fd758b7d398a1e981e9fb42e3e3d61a471168b7` | `136 ledger`; `97 rows`; `41 closed`; `56 open`; `240898596`; `mod3-tseitin/unbalanced \| 4`; `random3sat/4.26 \| 22`; `suffix/drop-clause \| 10`; `suffix/flip-literal \| 10`; `suffix/rename-to-fresh \| 10` |
 | `C23` | `pack_side/prefix_baseline_attribution_note.md` | `10a5eefe2ee35ecb2c041c8ee6668397cfc25e8e9329cbcd6c39a7751b1c8197` | `136 ledger`; `97 rows`; `41 closed`; `56 open`; `36 rows, 30 open and 6 closed`; `18 prefix_attributed and 12 prefix_plus_suffix_excess`; `902423/669141`; `90281/60831`; `taken as recorded` |
@@ -194,6 +194,27 @@ CLI, from `pack_side/`:
 Verification exits 1, fail closed, on a missing bundle file, malformed JSON, a wrong format label, missing or extra top-level keys, a digest that is not 64 lowercase hex digits, a `bundle_sha256` mismatch or an `--expected-bundle-sha256` mismatch, a listed file missing from the repository, an extra regular file under `pack_side/`, any file digest mismatch (including `harness/136/ledger.csv` and `pack_side/quiet_center_log.md`), a `quiet_center_log_sha256` that differs from `files` or from disk, a live `audit_sha256` mismatch, or a live audit that fails. Nothing in the repository is changed or repaired.
 
 An external trust anchor takes effect only once the owner exports and pins a bundle outside the repository and verifies against that external copy. A bundle kept inside the repository and its git history anchors nothing outside it. `verify_split_record.py --anchor-log` likewise accepts an external copy of `quiet_center_log.md`.
+
+## Unfinished checks
+
+Each audit row carries an `unfinished` list with one entry per check that did not finish. An entry names the check (the command as shown in the row, `kernel spot rerun`, or `separate verifier`), one reason from a closed set, and `limit_s`, the time limit in seconds of each claim command and kernel spot rerun (`CLAIM_TIMEOUT_S`, 300, the limit already in use):
+
+- `timeout`: the command ran past the time limit;
+- `resource-limit`: the command could not start or was stopped for lack of memory, processes, or file handles (errno `ENOMEM`, `EAGAIN`, `EMFILE`, or `ENFILE`, or the signals `SIGKILL`, `SIGXCPU`, or `SIGXFSZ`);
+- `not-run`: the command could not start for another reason, or the separate verifier ran no check for the row;
+- `unavailable`: the check needs a module that is missing; the entry names it in `module`, shown as `unavailable (scipy)`.
+
+This extends the statuses the audit already prints with one row status, `unfinished`. A row whose only unfinished entries are `unavailable` is `unavailable` with kill status `not-checked`. A row with a `timeout`, `resource-limit`, or `not-run` entry is `unfinished` with kill status `not-checked`, never `failed` or `falsified`, unless a check in that row ran and contradicted its claim, which keeps the row `failed`; `failed` and `falsified` stay reserved for such a contradiction. After a step that timed out or hit a resource limit, the later steps of the same row are not run and are listed as `not-run`. A row with an unfinished check is never `passed`. `ok` stays true when the only unfinished entries are unavailable modules, and goes false on a timeout or resource limit. The summary keeps its counts and adds `unfinished`, the number of unfinished entries over all rows, and `unfinished_rows`, the number of rows with status `unfinished`; the text output prints `unfinished: N` (followed by `rows unfinished: M` when M is not 0) and one `unfinished:` line under each row that has an entry. `unavailable` counts rows while `unfinished` counts entries, so the same spot rerun can appear in both.
+
+Fail closed: the audit keeps the entries as recorded when the checks ran and rechecks the pass tally against them. The audit fails (`ok` false, exit 1, and a `tally_problems` list in the record) if a row counted as passed has an unfinished check, if a row's `unfinished` list differs from the recorded entries, or if the `passed` or `unfinished` count differs from a recount. The tests in `pack_side/test_claim_recheck_audit.py` inject stub commands for a timeout, a resource limit, and a missing module instead of a real slow run, and check that a timeout tallied as a pass, an unavailable result tallied as a pass, and an unfinished entry dropped while its row stays passed each make the audit fail.
+
+Coverage limits are not unfinished checks. `commentary-only` rows are never run by design; they stay `skipped-unverified` with an empty `unfinished` list. Cells outside the spot set of C32 and C33 are a coverage limit of those records: they are caught only by `--recompute` and are stated in the uncovered stages of each record's note, and are never listed as unfinished.
+
+Without scipy (for example under a plain `python3` that has numpy only), C32 and C33 each carry one entry, `kernel spot rerun: unavailable (scipy); limit 300 s`, are reported as `unavailable`, and the summary shows `unfinished: 2`. With numpy and scipy installed, every `unfinished` list is empty and the summary shows `unfinished: 0`. `pack_side/verify_pack_computations.py` prints `spot rerun unavailable` for each kernel spot rerun it could not run and lists it under `unavailable` in its JSON record, instead of dropping those checks silently; the key is present only when such a check exists.
+
+Determinism: under a fixed interpreter with no timeout, two audit runs are byte-identical. A real timeout or resource limit depends on the run, so output that carries such an entry is not expected to match across runs.
+
+Related entries in `technical-neighbors.md`, as pointers only and with no new claim about them: PostgresCodeCert, NativeTrust, and Lean 4 Kepler conjecture.
 
 ## Trusted base and known holes
 

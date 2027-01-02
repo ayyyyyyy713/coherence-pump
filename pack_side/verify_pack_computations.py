@@ -154,6 +154,7 @@ class Checks:
     def __init__(self, section: str) -> None:
         self.section = section
         self.items: list[dict[str, Any]] = []
+        self.unavailable: list[dict[str, Any]] = []
 
     def expect(self, claim: str, name: str, got: Any, want: Any) -> None:
         self.items.append(
@@ -165,6 +166,11 @@ class Checks:
                 "expected": want,
             }
         )
+
+    def mark_unavailable(self, claim: str, name: str, out: str) -> None:
+        """Record a check that could not run for a missing module; not a pass."""
+        m = re.search(r"No module named '([A-Za-z0-9_]+)", out)
+        self.unavailable.append({"claim": claim, "check": name, "module": m.group(1) if m else "unknown"})
 
     def fail(self, claim: str, name: str, reason: str) -> None:
         self.items.append(
@@ -4172,6 +4178,8 @@ def check_kernel_liveness(pack_side: Path = HERE) -> Checks:
                                    pack_side)
             ch.expect("C32", "doctored cold holonomy delta rejected by the kernel spot rerun",
                       (code, "spot rerun: FAILED" in out), (1, True))
+    else:
+        ch.mark_unavailable("C32", "kernel spot rerun", out)
     ch.expect("C32", "stored record unchanged after the spot rerun", path.read_bytes() == raw, True)
     return ch
 
@@ -4455,6 +4463,8 @@ def check_gate_timing(pack_side: Path = HERE) -> Checks:
             code, out = run_target(["gate_timing_record.py", "--spot-rerun", "--record", str(doctored)], pack_side)
             ch.expect("C33", "doctored colder gap rejected by the kernel spot rerun",
                       (code, "spot rerun: FAILED" in out), (1, True))
+    else:
+        ch.mark_unavailable("C33", "kernel spot rerun", out)
     ch.expect("C33", "stored record unchanged after the spot rerun", path.read_bytes() == raw, True)
     return ch
 
@@ -4501,7 +4511,7 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         c["checks"] += 1
         c["failed"] += 0 if i["ok"] else 1
     ok = bool(items) and all(i["ok"] for i in items)
-    return {
+    rec = {
         "format": FORMAT,
         "ok": ok,
         "sections": [r.section for r in results],
@@ -4513,6 +4523,12 @@ def verify(sections: Sequence[str], pack_side: Path = HERE, ledger: Path = LEDGE
         "claims": {k: claims[k] for k in sorted(claims)},
         "checks": items,
     }
+    # Checks that could not run for a missing module; listed only when present,
+    # so a run with every module installed keeps its earlier record.
+    unavailable = [dict(u, section=r.section) for r in results for u in r.unavailable]
+    if unavailable:
+        rec["unavailable"] = unavailable
+    return rec
 
 
 def claim_results(record: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -4544,6 +4560,8 @@ def format_record(rec: dict[str, Any]) -> str:
         if not i["ok"]:
             lines.append("  FAILED %s %s: got %r, expected %r" % (
                 i["claim"], i["check"], i["got"], i["expected"]))
+    for u in rec.get("unavailable", []):
+        lines.append("  spot rerun unavailable: %s %s (%s); not a pass" % (u["claim"], u["check"], u["module"]))
     return "\n".join(lines) + "\n"
 
 

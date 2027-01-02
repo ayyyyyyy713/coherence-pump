@@ -21,6 +21,13 @@ Scope
   does not rerun the harness and does not check anything outside the repo.
 * `commentary-only` rows are reported as `skipped-unverified`. They are never
   counted as passed.
+* Each row carries an `unfinished` list: one entry per check that did not
+  finish, with the check, one reason from UNFINISHED_REASONS (`timeout`,
+  `resource-limit`, `not-run`, `unavailable` with the missing module named)
+  and the per-command time limit in seconds. A row with an unfinished check is
+  never passed, and the audit fails if its pass tally includes such a row.
+  Cells outside a spot set are a coverage limit of the record, stated in its
+  note's uncovered stages, and are never listed as unfinished.
 * Fail-closed: an unknown claim kind, a duplicate claim ID, or an
   executable claim without a command raises :class:`AuditError` with no
   partial result. Importing this module writes nothing and runs nothing.
@@ -34,10 +41,13 @@ executable-recheck claim passes, 1 otherwise.
 from __future__ import annotations
 
 import argparse
+import copy
+import errno
 import hashlib
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -59,6 +69,28 @@ NOT_YET_FALSIFIED = "not-yet-falsified"
 FALSIFIED = "falsified"
 NOT_CHECKED = "not-checked"
 UNAVAILABLE = "unavailable"
+
+# Reasons a check did not finish, closed vocabulary. "unavailable" is the same
+# word as the row status and names the missing module.
+UNFINISHED_TIMEOUT = "timeout"
+UNFINISHED_RESOURCE_LIMIT = "resource-limit"
+UNFINISHED_NOT_RUN = "not-run"
+UNFINISHED_UNAVAILABLE = UNAVAILABLE
+UNFINISHED_REASONS = (
+    UNFINISHED_TIMEOUT, UNFINISHED_RESOURCE_LIMIT, UNFINISHED_NOT_RUN, UNFINISHED_UNAVAILABLE,
+)
+# Reasons under which the check itself did not finish; such a row is reported
+# with status "unfinished" and kill status not-checked, never failed or
+# falsified, and the audit is not ok.
+UNFINISHED_STOPPED = (UNFINISHED_TIMEOUT, UNFINISHED_RESOURCE_LIMIT)
+UNFINISHED = "unfinished"
+# Time limit of each claim command and kernel spot rerun, in seconds.
+CLAIM_TIMEOUT_S = 300
+# errno values and signals read as a resource limit rather than a missing command.
+_RESOURCE_ERRNOS = frozenset({errno.ENOMEM, errno.EAGAIN, errno.EMFILE, errno.ENFILE})
+_RESOURCE_SIGNALS = frozenset(
+    -int(getattr(signal, name)) for name in ("SIGKILL", "SIGXCPU", "SIGXFSZ") if hasattr(signal, name)
+)
 
 # Human review is recorded per claim as a bool and written as "yes" / "no".
 # "no" means no recorded human line-by-line review of the underlying proof,
@@ -165,6 +197,7 @@ __all__ = [
     "AuditError",
     "Claim",
     "Step",
+    "UNFINISHED_REASONS",
     "audit",
     "audit_digest",
     "canonical_json",
@@ -172,6 +205,8 @@ __all__ = [
     "format_audit",
     "main",
     "normalize_stdout",
+    "tally_problems",
+    "unfinished_entry",
 ]
 
 
@@ -1140,9 +1175,39 @@ def _run(args: Sequence[str], cwd: Path) -> subprocess.CompletedProcess:
         env=env,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=CLAIM_TIMEOUT_S,
         check=False,
     )
+
+
+def unfinished_entry(check: str, reason: str, module: str | None = None) -> dict[str, Any]:
+    """One unfinished check: the check, its reason, and the time limit in force."""
+    if reason not in UNFINISHED_REASONS:
+        raise AuditError(f"unknown unfinished reason {reason!r}. No partial result.")
+    entry: dict[str, Any] = {"check": check, "reason": reason, "limit_s": CLAIM_TIMEOUT_S}
+    if reason == UNFINISHED_UNAVAILABLE:
+        entry["module"] = module or "unknown"
+    return entry
+
+
+def unfinished_text(entry: dict[str, Any]) -> str:
+    reason = entry["reason"]
+    if reason == UNFINISHED_UNAVAILABLE:
+        reason = f"{reason} ({entry['module']})"
+    return f"{entry['check']}: {reason}; limit {entry['limit_s']} s"
+
+
+def _unfinished_from_exception(check: str, exc: BaseException) -> dict[str, Any]:
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return unfinished_entry(check, UNFINISHED_TIMEOUT)
+    if isinstance(exc, MemoryError) or (isinstance(exc, OSError) and exc.errno in _RESOURCE_ERRNOS):
+        return unfinished_entry(check, UNFINISHED_RESOURCE_LIMIT)
+    return unfinished_entry(check, UNFINISHED_NOT_RUN)
+
+
+def _missing_module(out: str) -> str:
+    m = re.search(r"No module named '([A-Za-z0-9_]+)", out)
+    return m.group(1) if m else "unknown"
 
 
 def normalize_stdout(text: str, repo: Path) -> str:
@@ -1162,6 +1227,7 @@ _DUAL_CAPTURE: ContextVar[dict[str, Any] | None] = ContextVar("dual_capture", de
 
 
 # Claims whose stored kernel values are also rerun on the kernel for a spot set.
+SPOT_CHECK = "kernel spot rerun"
 KERNEL_SPOT_RERUNS = {
     "C32": "kernel_liveness_record.py",
     "C33": "gate_timing_record.py",
@@ -1183,29 +1249,51 @@ def _kernel_spot(repo: Path, script: str) -> dict[str, Any]:
     command = "python3 " + " ".join(args)
     try:
         proc = _run(args, repo / "pack_side")
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except (OSError, MemoryError, subprocess.TimeoutExpired) as exc:
+        entry = _unfinished_from_exception(SPOT_CHECK, exc)
+        if entry["reason"] in UNFINISHED_STOPPED:
+            return {"command": command, "exit_code": None, "status": UNFINISHED,
+                    "problems": [], "unfinished": [entry]}
         return {"command": command, "exit_code": None, "status": "failed",
-                "problems": [f"could not run ({type(exc).__name__})"]}
+                "problems": [f"could not run ({type(exc).__name__})"],
+                "unfinished": [entry]}
     out = proc.stdout
+    unfinished: list[dict[str, Any]] = []
     if proc.returncode == 0 and "spot rerun: ok" in out:
         status, problems = PASSED, []
     elif proc.returncode == 2 and "spot rerun: unavailable" in out and "not a pass" in out:
         status, problems = UNAVAILABLE, []
+        unfinished.append(unfinished_entry(SPOT_CHECK, UNFINISHED_UNAVAILABLE, _missing_module(out)))
+    elif proc.returncode in _RESOURCE_SIGNALS:
+        status, problems = UNFINISHED, []
+        unfinished.append(unfinished_entry(SPOT_CHECK, UNFINISHED_RESOURCE_LIMIT))
     else:
         status = "failed"
         problems = [f"exit {proc.returncode}"] + [
             line for line in out.splitlines() if line.startswith("problem: ") or "FAILED" in line
         ][:12]
-    return {"command": command, "exit_code": proc.returncode, "status": status, "problems": problems}
+    return {"command": command, "exit_code": proc.returncode, "status": status, "problems": problems,
+            "unfinished": unfinished}
 
 
-def _check_step(step: Step, cwd: Path, split: Path, problems: list[str]) -> dict[str, Any]:
+def _check_step(step: Step, cwd: Path, split: Path, problems: list[str],
+                unfinished: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    if unfinished is None:
+        unfinished = []
     args = [a.replace("{split}", str(split)) for a in step.args]
     try:
         proc = _run(args, cwd)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        problems.append(f"{step.display()}: could not run ({type(exc).__name__})")
+    except (OSError, MemoryError, subprocess.TimeoutExpired) as exc:
+        entry = _unfinished_from_exception(step.display(), exc)
+        if entry["reason"] not in UNFINISHED_STOPPED:
+            problems.append(f"{step.display()}: could not run ({type(exc).__name__})")
+        unfinished.append(entry)
         return {"command": step.display(), "exit_code": None, "compared": {"exit_codes": 0, "markers": 0, "digests": 0}}
+    if proc.returncode in _RESOURCE_SIGNALS and proc.returncode != step.exit_code:
+        # Stopped for a resource limit: the check did not finish, nothing is compared.
+        unfinished.append(unfinished_entry(step.display(), UNFINISHED_RESOURCE_LIMIT))
+        return {"command": step.display(), "exit_code": proc.returncode,
+                "compared": {"exit_codes": 0, "markers": 0, "digests": 0}}
     if proc.returncode != step.exit_code:
         problems.append(f"{step.display()}: exit {proc.returncode}, expected {step.exit_code}")
     for m in step.stdout_markers:
@@ -1250,13 +1338,20 @@ def _check_claim(c: Claim, repo: Path) -> dict[str, Any]:
         row["status"] = SKIPPED
         row["kill_status"] = NOT_CHECKED
         row["problems"] = []
+        # Never run by design: skipped-unverified, not unfinished.
+        row["unfinished"] = []
         return row
     problems: list[str] = []
+    unfinished: list[dict[str, Any]] = []
     runs: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="claim-recheck-") as tmp:
         split = Path(tmp) / "SPLIT.json"
         for step in c.steps:
-            runs.append(_check_step(step, repo / "pack_side", split, problems))
+            if _stopped(unfinished):
+                # A later step after a stopped one is not run; it may depend on the earlier output.
+                unfinished.append(unfinished_entry(step.display(), UNFINISHED_NOT_RUN))
+                continue
+            runs.append(_check_step(step, repo / "pack_side", split, problems, unfinished))
     files = []
     for rel, want in c.file_checks:
         path = repo / rel
@@ -1270,6 +1365,7 @@ def _check_claim(c: Claim, repo: Path) -> dict[str, Any]:
     if files:
         row["files"] = files
     row["problems"] = problems
+    row["unfinished"] = unfinished
     row["_compared"] = {
         "exit_codes": sum(r["compared"]["exit_codes"] for r in runs),
         "markers": sum(r["compared"]["markers"] for r in runs),
@@ -1302,6 +1398,63 @@ SEPARATE_PACK_CLAIMS = {
     "C32": "kernel-liveness",
     "C33": "gate-timing",
 }
+
+
+def _stopped(unfinished: Sequence[dict[str, Any]]) -> bool:
+    return any(u["reason"] in UNFINISHED_STOPPED for u in unfinished)
+
+
+def _settle_unfinished(row: dict[str, Any]) -> None:
+    """A row with an unfinished check is never passed.
+
+    A row already failed by a check that ran and contradicted its claim stays
+    failed. Otherwise a timeout, resource limit, or not-run entry makes the row
+    unfinished with kill status not-checked, never failed or falsified; only
+    unavailable entries make it unavailable with kill status not-checked.
+    """
+    if not row["unfinished"] or row["status"] == FAILED:
+        return
+    if any(u["reason"] != UNFINISHED_UNAVAILABLE for u in row["unfinished"]):
+        row["status"] = UNFINISHED
+        row["kill_status"] = NOT_CHECKED
+    elif row["status"] == PASSED:
+        row["status"] = UNAVAILABLE
+        row["kill_status"] = NOT_CHECKED
+
+
+def tally_problems(
+    rows: Sequence[dict[str, Any]],
+    summary: dict[str, Any],
+    recorded: dict[str, list[dict[str, Any]]],
+) -> list[str]:
+    """Fail-closed check of the pass tally against the unfinished checks.
+
+    A problem is reported when a row counted as passed has an unfinished
+    check, when a row's unfinished list differs from the entries recorded
+    when its checks ran, or when the passed or unfinished counts differ from
+    a recount. Any problem makes the audit fail.
+    """
+    problems: list[str] = []
+    for row in rows:
+        cid = row["claim_id"]
+        seen = recorded.get(cid, [])
+        listed = row.get("unfinished")
+        if listed != seen:
+            problems.append(f"{cid}: unfinished list differs from the checks recorded as unfinished")
+        if row["status"] == PASSED and (listed or seen):
+            problems.append(f"{cid}: counted as passed with an unfinished check")
+        for u in listed or []:
+            if u.get("reason") not in UNFINISHED_REASONS:
+                problems.append(f"{cid}: unfinished reason {u.get('reason')!r} outside the closed set")
+    clean = sum(r["status"] == PASSED and not recorded.get(r["claim_id"]) for r in rows)
+    if summary["passed"] != clean:
+        problems.append(
+            f"pass tally {summary['passed']} includes a row with an unfinished check "
+            f"(rows passed with no unfinished check: {clean})"
+        )
+    if summary["unfinished"] != sum(len(v) for v in recorded.values()):
+        problems.append("unfinished count differs from the checks recorded as unfinished")
+    return problems
 
 
 def audit(
@@ -1395,6 +1548,10 @@ def audit(
                 continue
             res = pv.get(cid, {"ok": False, "checks": 0,
                                "problems": ["no separate-verifier check ran for this claim"]})
+            if cid not in pv or not res["checks"]:
+                row["unfinished"] = list(row["unfinished"]) + [
+                    unfinished_entry("separate verifier", UNFINISHED_NOT_RUN)
+                ]
             row["separate_verifier"] = {
                 "verifier": "pack_side/verify_pack_computations.py",
                 "status": "passed" if res["ok"] else "failed",
@@ -1411,6 +1568,7 @@ def audit(
         if row["claim_id"] in KERNEL_SPOT_RERUNS:
             spot = _kernel_spot(repo, KERNEL_SPOT_RERUNS[row["claim_id"]])
             row["kernel_spot_rerun"] = spot
+            row["unfinished"] = list(row["unfinished"]) + list(spot["unfinished"])
             if spot["status"] == "failed":
                 row["status"] = FAILED
                 row["kill_status"] = FALSIFIED
@@ -1440,12 +1598,16 @@ def audit(
             "digests_compared": compared["digests"],
             "statement_anchors_checked": anchors_checked,
         }
-        if c.kind == EXECUTABLE and not non_empty:
+        if c.kind == EXECUTABLE and not non_empty and not _stopped(row["unfinished"]):
             row["status"] = FAILED
             row["kill_status"] = FALSIFIED
             row["problems"] = list(row["problems"]) + [
                 "profile: executable-recheck compared no output marker or digest at run time (empty check)"
             ]
+    # Entries as recorded when the checks ran; the pass tally is checked against them.
+    recorded_unfinished = {r["claim_id"]: copy.deepcopy(r["unfinished"]) for r in rows}
+    for row in rows:
+        _settle_unfinished(row)
     summary = {
         "unavailable": sum(r["status"] == UNAVAILABLE for r in rows),
         "claims": len(rows),
@@ -1473,15 +1635,21 @@ def audit(
         "executable_empty": sum(
             r["kind"] == EXECUTABLE and not r["profile"]["non_empty"] for r in rows
         ),
+        "unfinished": sum(len(r["unfinished"]) for r in rows),
+        "unfinished_rows": sum(r["status"] == UNFINISHED for r in rows),
     }
+    tally = tally_problems(rows, summary, recorded_unfinished)
     record = {
         "format": FORMAT,
-        "ok": summary["failed"] == 0 and summary["executable_recheck"] > 0,
+        "ok": summary["failed"] == 0 and summary["executable_recheck"] > 0
+        and summary["unfinished_rows"] == 0 and not tally,
         "summary": summary,
         "trusted_base": list(TRUSTED_BASE),
         "known_holes": list(KNOWN_HOLES),
         "claims": rows,
     }
+    if tally:
+        record["tally_problems"] = tally
     record["audit_sha256"] = audit_digest(record)
     return record
 
@@ -1498,6 +1666,8 @@ def format_audit(record: dict[str, Any]) -> str:
         f"kill-condition status: not-yet-falsified {s['not_yet_falsified']}  "
         f"falsified {s['falsified']}  not-checked {s['kill_not_checked']}",
         f"statement anchors: anchored {s['statement_anchored']}  drift {s['statement_drift']}",
+        f"unfinished: {s['unfinished']}"
+        + (f"  rows unfinished: {s['unfinished_rows']}" if s["unfinished_rows"] else ""),
         "verification profile: checked_by "
         + "  ".join(f"{v} {s['checked_by'][v]}" for v in CHECKED_BY_VALUES)
         + "; reaches "
@@ -1518,6 +1688,10 @@ def format_audit(record: dict[str, Any]) -> str:
         )
         for p in r["problems"]:
             lines.append(f"      {p}")
+        for u in r.get("unfinished", []):
+            lines.append(f"      unfinished: {unfinished_text(u)}")
+    for p in record.get("tally_problems", []):
+        lines.append(f"tally problem: {p}")
     lines.append(f"audit sha256: {record['audit_sha256']}")
     return "\n".join(lines) + "\n"
 
